@@ -1,6 +1,6 @@
 {
 	"title": "Visual Sound (probe)",
 	"author": "Athlon-x64",
-	"version": "0.0-probe2",
-	"description": "Test build: a round tracker in the lower right shows nearby AI that make noise. Writes [VisualSound] lines to darkscript.log."
+	"version": "0.0-probe3",
+	"description": "Test build: a round tracker in the upper right shows nearby AI that make noise. Writes [VisualSound] lines to darkscript.log."
 }

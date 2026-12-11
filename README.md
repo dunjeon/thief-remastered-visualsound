@@ -1,6 +1,6 @@
 # Visual Sound — Thief: The Dark Project Remastered
 
-A round sound tracker in the lower right of the screen, in the spirit of a movie motion tracker.
+A round sound tracker in the upper right of the screen, in the spirit of a movie motion tracker.
 You are the centre and the top is the way you face (it turns with your view). Nearby AI that make
 noise show as blips that fade out:
 
@@ -11,7 +11,7 @@ AI standing still make no sound, so they don't show (the probe build shows them 
 checking only).
 
 ## Status
-Probe build (0.0-probe2, `VS_DEBUG = 1`): lines only, no art. Its job is to find out, in game, what
+Probe build (0.0-probe3, `VS_DEBUG = 1`): lines only, no art. Its job is to find out, in game, what
 a script can detect. Everything is logged to `darkscript.log` with the `[VisualSound]` prefix.
 
 ## Build / install (Linux)

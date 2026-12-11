@@ -1,6 +1,6 @@
 // Visual Sound for Thief: The Dark Project Remastered -- PROBE BUILD
 //
-// A round tracker in the lower right of the screen. You are the centre, the top is the way you
+// A round tracker in the upper right of the screen. You are the centre, the top is the way you
 // face (it turns as you turn). An AI that makes noise near you shows as a blip that fades out:
 //   green  = moving (footsteps)
 //   yellow = talking (the game's lip-sync "Talking?" flag, if it turns out to work)
@@ -25,9 +25,9 @@ const VS_FADE = 1500;           // ms a blip takes to fade
 const VS_SHOW_STILL = 1;        // probe: grey dots for AI that are quiet
 
 // tracker placement on the overlay canvas (~853x480 at 16:9): centre this far from the right and
-// bottom edges, radius in canvas px
+// top edges (upper right, where a minimap usually sits), radius in canvas px
 const VS_FROM_RIGHT = 60;
-const VS_FROM_BOTTOM = 75;
+const VS_FROM_TOP = 60;
 const VS_RADIUS = 40;
 
 const VS_MODE_DEAD = 5;          // AI_Mode: Asleep, Super efficient, Efficient, Normal, Combat, Dead
@@ -260,7 +260,7 @@ class VisualSound
 	{
 		Engine.GetCanvasSize(m_iw, m_ih);
 		local cw = m_iw.tointeger(), ch = m_ih.tointeger();
-		local cx = cw - VS_FROM_RIGHT, cy = ch - VS_FROM_BOTTOM;
+		local cx = cw - VS_FROM_RIGHT, cy = VS_FROM_TOP;
 		if (!m_drawLogged)
 		{
 			m_drawLogged = true;
