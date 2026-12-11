@@ -1,0 +1,30 @@
+DML1
+
+// Visual Sound (probe): a sound tracker in the lower right of the screen.
+// Script: sq_scripts/visualsound.nut
+//   VisualSoundPlayer on the player registers the HUD when scripts begin.
+//   VisualSoundAI on every creature only logs which script messages AI get (probe only).
+
+#script "Squirrel"
+
+CreateArch "MetaProperty" "VisualSoundPlayerScript"
+{
+   +ObjProp "Scripts"
+   {
+      "Script 0" "VisualSoundPlayer"
+      "Don't Inherit" FALSE
+   }
+}
+
++MetaProp "Avatar" "VisualSoundPlayerScript"
+
+CreateArch "MetaProperty" "VisualSoundAIScript"
+{
+   +ObjProp "Scripts"
+   {
+      "Script 0" "VisualSoundAI"
+      "Don't Inherit" FALSE
+   }
+}
+
++MetaProp "Creature" "VisualSoundAIScript"
