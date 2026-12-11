@@ -18,7 +18,7 @@ const VS_DEBUG = 1;
 const VS_RANGE = 60.0;          // world units (~feet) shown on the tracker's edge
 const VS_LOG_RANGE = 80.0;      // AI logged out to this distance
 const VS_TICK = 250;            // ms between AI checks
-const VS_LIST_EVERY = 2000;     // ms between refreshing the list of AI
+const VS_LIST_EVERY = 1000;     // ms between refreshing the list of AI near you
 const VS_LOG_EVERY = 1000;      // ms between per-AI log lines
 const VS_MOVE_SPEED = 1.5;      // units/s above which an AI counts as moving
 const VS_FADE = 1500;           // ms a blip takes to fade
@@ -71,54 +71,31 @@ class VisualSound
 		m_ai = {};
 	}
 
-	// All creatures in the mission. Tries the documented query first, then the one the game's own
-	// scripts use, then a plain scan of object ids (logs which one worked, once).
-	m_listWay = -1;
-	function CreatureList()
+	// Creatures near the player. Object.FindDescendentsSpatial works (probe 1); Object.GetAll on
+	// "Creature" gave only archetypes, no actual AI. If the spatial query ever fails, fall back to
+	// a plain scan of object ids (logged once).
+	m_listWay = 0;
+	function CreatureList(player)
 	{
 		local out = [];
-		if (m_listWay <= 0)
+		if (player <= 0)
+			return out;          // player script hasn't started yet
+		local arch = Object.Named("Creature");
+		if (m_listWay == 0)
 		{
 			try
 			{
-				foreach (o in Object.GetAll(Object.Named("Creature")))
-					out.append(o.tointeger());
-				if (out.len() > 0)
-				{
-					if (m_listWay < 0)
-						VsLog("listing creatures with Object.GetAll");
-					m_listWay = 0;
-					return out;
-				}
-				if (m_listWay < 0)
-				{
-					VsLog("Object.GetAll found no creatures; trying the next way");
-					m_listWay = 1;
-				}
-			}
-			catch (e)
-			{
-				VsLog("Object.GetAll failed: " + e);
-				m_listWay = 1;
-				out = [];
-			}
-		}
-		if (m_listWay == 1)
-		{
-			try
-			{
-				foreach (o in Object.GetDescendants("Creature"))
+				foreach (o in Object.FindDescendentsSpatial(player, arch, VS_LOG_RANGE, 64, true, true, false))
 					out.append(o.tointeger());
 				return out;
 			}
 			catch (e)
 			{
-				VsLog("Object.GetDescendants failed: " + e + "; scanning object ids");
-				m_listWay = 2;
+				VsLog("FindDescendentsSpatial failed: " + e + "; scanning object ids");
+				m_listWay = 1;
 				out = [];
 			}
 		}
-		local arch = Object.Named("Creature");
 		for (local i = 1; i <= 8192; i++)
 			if (Object.Exists(i) && Object.InheritsFrom(i, arch))
 				out.append(i);
@@ -130,7 +107,7 @@ class VisualSound
 		m_lastList = now;
 		local found = {};
 		local n = 0;
-		foreach (obj in CreatureList())
+		foreach (obj in CreatureList(player))
 		{
 			if (obj <= 0 || obj == player || !Object.Exists(obj))
 				continue;
@@ -147,23 +124,10 @@ class VisualSound
 		foreach (obj in gone)
 			delete m_ai[obj];
 
-		// probe: does the faster spatial query work here? (compare counts once in a while)
 		if (now - m_lastSpatialTry > 10000)
 		{
 			m_lastSpatialTry = now;
-			local msg;
-			try
-			{
-				local c = 0;
-				foreach (o in Object.FindDescendentsSpatial(player, Object.Named("Creature"), VS_LOG_RANGE, 64, true, true, false))
-					c++;
-				msg = "FindDescendentsSpatial: " + c + " creatures within " + VS_LOG_RANGE;
-			}
-			catch (e)
-			{
-				msg = "FindDescendentsSpatial failed: " + e;
-			}
-			VsLog("creature list: " + n + " concrete creatures; " + msg);
+			VsLog("creature list: " + n + " creatures within " + VS_LOG_RANGE);
 		}
 	}
 

@@ -11,7 +11,7 @@ AI standing still make no sound, so they don't show (the probe build shows them 
 checking only).
 
 ## Status
-Probe build (0.0-probe, `VS_DEBUG = 1`): lines only, no art. Its job is to find out, in game, what
+Probe build (0.0-probe2, `VS_DEBUG = 1`): lines only, no art. Its job is to find out, in game, what
 a script can detect. Everything is logged to `darkscript.log` with the `[VisualSound]` prefix.
 
 ## Build / install (Linux)
