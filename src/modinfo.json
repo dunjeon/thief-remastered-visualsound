@@ -1,6 +1,6 @@
 {
-	"title": "Visual Sound (probe)",
+	"title": "Visual Sound",
 	"author": "Athlon-x64",
-	"version": "0.0-probe3",
-	"description": "Test build: a round tracker in the upper right shows nearby AI that make noise. Writes [VisualSound] lines to darkscript.log."
+	"version": "0.1-dev",
+	"description": "A copper sound tracker in the upper right: nearby guards that walk or talk show as glowing blips (green = footsteps, amber = talking). Turns with your view. Size: visualsound_scale in cam_user.cfg."
 }

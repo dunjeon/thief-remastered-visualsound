@@ -1,46 +1,42 @@
-// Visual Sound for Thief: The Dark Project Remastered -- PROBE BUILD
+// Visual Sound for Thief: The Dark Project Remastered
 //
-// A round tracker in the upper right of the screen. You are the centre, the top is the way you
-// face (it turns as you turn). An AI that makes noise near you shows as a blip that fades out:
-//   green  = moving (footsteps)
-//   yellow = talking (the game's lip-sync "Talking?" flag, if it turns out to work)
-// Probe extras (VS_SHOW_STILL): AI standing still show as small grey dots, so placement and
-// rotation can be checked against what you see.
+// A round sound tracker in the upper right of the screen, in the game's copper HUD style. You are
+// the stud in the middle; the pointer at the top is the way you face (the tracker turns with your
+// view). AI near you that make noise show as glowing blips that fade out:
+//   green glow = moving (footsteps)
+//   amber glow = talking (the game's own lip-sync "Talking?" flag)
+// AI standing still and quiet don't show. Blips far above or below you are dimmer.
 //
-// Everything goes to darkscript.log with the "[VisualSound]" prefix:
-//   - which AI are in range, distance, height, direction relative to your view, speed, mode,
-//     alert level and the talking flag (once a second while in range)
-//   - changes: starts/stops moving, starts/stops talking, alert level changes
-//   - script messages AI get (VisualSoundAI), so we can see if any of them means "made a sound"
+// Size: add "visualsound_scale 1.5" (0.5 .. 3.0) to cam_user.cfg; 1.0 is 100 canvas px across
+// (225 px on a 1080p screen).
+//
+// Drawing: the art is drawn as scaled transparent overlay items (like TDS HUD), so it stays sharp
+// on any screen. If those aren't available, a plain line tracker is drawn instead.
+//
+// Set VS_DEBUG to 1 to write "[VisualSound]" lines to darkscript.log.
 
 const VS_DEBUG = 1;
 
-const VS_RANGE = 60.0;          // world units (~feet) shown on the tracker's edge
-const VS_LOG_RANGE = 80.0;      // AI logged out to this distance
+const VS_RANGE = 60.0;          // world units (~feet) shown at the tracker's edge
 const VS_TICK = 250;            // ms between AI checks
 const VS_LIST_EVERY = 1000;     // ms between refreshing the list of AI near you
-const VS_LOG_EVERY = 1000;      // ms between per-AI log lines
-const VS_MOVE_SPEED = 1.5;      // units/s above which an AI counts as moving
+const VS_MOVE_SPEED = 1.5;      // units/s above which an AI counts as moving (walking is ~3.5)
 const VS_FADE = 1500;           // ms a blip takes to fade
-const VS_SHOW_STILL = 1;        // probe: grey dots for AI that are quiet
+const VS_HEIGHT_DIM = 12.0;     // AI more than this far above/below you get dimmer blips
+const VS_MODE_DEAD = 5;         // AI_Mode: Asleep, Super efficient, Efficient, Normal, Combat, Dead
 
-// tracker placement on the overlay canvas (~853x480 at 16:9): centre this far from the right and
-// top edges (upper right, where a minimap usually sits), radius in canvas px
-const VS_FROM_RIGHT = 60;
-const VS_FROM_TOP = 60;
-const VS_RADIUS = 40;
-
-const VS_MODE_DEAD = 5;          // AI_Mode: Asleep, Super efficient, Efficient, Normal, Combat, Dead
+// art: must match tools/make_art.py (D, HR, BLIP, R_TRACK / R_OUT)
+const VS_FACE = 100;            // face size in canvas px at scale 1
+const VS_HR = 4;                // the _hr images are this many times larger
+const VS_BLIP = 14;             // blip size in canvas px at scale 1
+const VS_TRACK = 0.78;          // blips go out to this fraction of the face's radius
+const VS_MARGIN = 12;           // canvas px from the top and right edges of the screen
+const VS_BLIP_ITEMS = 12;       // blip overlay items per kind (most blips shown at once)
 
 function VsLog(s)
 {
 	if (VS_DEBUG)
 		print("[VisualSound] " + s);
-}
-
-function VsNow()
-{
-	return Engine.SimTime();
 }
 
 function VsName(obj)
@@ -57,35 +53,87 @@ class VisualSound
 	m_name = "VisualSound";
 	m_iw = null;
 	m_ih = null;
-	m_ai = null;             // obj id -> state table
+	m_ai = null;              // obj id -> state table
 	m_lastList = -100000;
 	m_lastTick = -100000;
-	m_lastLog = -100000;
-	m_lastSpatialTry = -100000;
-	m_drawLogged = false;
+	m_listWay = 0;
+	m_scale = 1.0;
+	m_scaleRead = false;
+
+	// layout (canvas px), worked out each HUD frame
+	m_size = 100;
+	m_x = 0;
+	m_y = 0;
+	m_blipSize = 14;
+	m_blips = null;           // [ {x, y, kind (1 move, 2 talk), a (0..1)} ] for this frame
+
+	// scaled overlay items
+	m_frame = 0;
+	m_tovFrame = -100;
+	m_tovFailed = false;
+	m_faceBm = -1;
+	m_blipBm = null;          // [move, talk] bitmaps
+	m_faceItem = -1;
+	m_faceAt = null;          // [x, y, size] the face item is at
+	m_blipItems = null;       // [[move items], [talk items]]
+	m_blipItemSize = -1;
+	m_refill = 0;
+
+	m_logged = null;
 
 	constructor()
 	{
 		m_iw = int_ref();
 		m_ih = int_ref();
 		m_ai = {};
+		m_blips = [];
+		m_blipBm = [-1, -1];
+		m_blipItems = [[], []];
+		m_logged = {};
 	}
 
-	// Creatures near the player. Object.FindDescendentsSpatial works (probe 1); Object.GetAll on
-	// "Creature" gave only archetypes, no actual AI. If the spatial query ever fails, fall back to
-	// a plain scan of object ids (logged once).
-	m_listWay = 0;
+	function LogOnce(key, s)
+	{
+		if (!(key in m_logged))
+		{
+			m_logged[key] <- true;
+			VsLog(s);
+		}
+	}
+
+	function ReadScale()
+	{
+		m_scaleRead = true;
+		local sc = 1.0;
+		if (Engine.ConfigIsDefined("visualsound_scale"))
+		{
+			local r = float_ref();
+			Engine.ConfigGetFloat("visualsound_scale", r);
+			sc = r.tofloat();
+			VsLog("visualsound_scale " + sc + " (from config)");
+		}
+		else
+			VsLog("visualsound_scale not set: using 1.0");
+		if (sc < 0.5) sc = 0.5;
+		if (sc > 3.0) sc = 3.0;
+		m_scale = sc;
+	}
+
+	// ---- AI ----
+
+	// Creatures near the player (Object.FindDescendentsSpatial; Object.GetAll on "Creature" gives
+	// only archetypes). If the spatial query ever fails, scan object ids instead.
 	function CreatureList(player)
 	{
 		local out = [];
 		if (player <= 0)
-			return out;          // player script hasn't started yet
+			return out;
 		local arch = Object.Named("Creature");
 		if (m_listWay == 0)
 		{
 			try
 			{
-				foreach (o in Object.FindDescendentsSpatial(player, arch, VS_LOG_RANGE, 64, true, true, false))
+				foreach (o in Object.FindDescendentsSpatial(player, arch, VS_RANGE + 20.0, 64, true, true, false))
 					out.append(o.tointeger());
 				return out;
 			}
@@ -106,16 +154,14 @@ class VisualSound
 	{
 		m_lastList = now;
 		local found = {};
-		local n = 0;
 		foreach (obj in CreatureList(player))
 		{
 			if (obj <= 0 || obj == player || !Object.Exists(obj))
 				continue;
 			found[obj] <- true;
-			n++;
 			if (!(obj in m_ai))
 				m_ai[obj] <- { pos = Object.Position(obj), t = now, moving = false, talking = false,
-					alert = -1, blipT = -100000, blipPos = null, blipKind = 0, mode = -1 };
+					blipT = -100000, blipPos = null, blipKind = 0 };
 		}
 		local gone = [];
 		foreach (obj, st in m_ai)
@@ -123,206 +169,282 @@ class VisualSound
 				gone.append(obj);
 		foreach (obj in gone)
 			delete m_ai[obj];
-
-		if (now - m_lastSpatialTry > 10000)
-		{
-			m_lastSpatialTry = now;
-			VsLog("creature list: " + n + " creatures within " + VS_LOG_RANGE);
-		}
 	}
 
-	function Tick(now, player)
+	function Tick(now)
 	{
-		local dtMs = now - m_lastTick;
 		m_lastTick = now;
 		local cam = Camera.GetPosition();
-		local yaw = Camera.GetFacing().z.tofloat();
-		local log = now - m_lastLog >= VS_LOG_EVERY;
-		if (log)
-			m_lastLog = now;
-		local v = vector();
-
 		foreach (obj, st in m_ai)
 		{
 			if (!Object.Exists(obj))
 				continue;
 			local p = Object.Position(obj);
 			local dt = (now - st.t) / 1000.0;
-			local moved = (p - st.pos).Length();
-			local speed = dt > 0.0 ? moved / dt : 0.0;
+			local speed = dt > 0.0 ? (p - st.pos).Length() / dt : 0.0;
 			st.pos = p;
 			st.t = now;
 
-			local d = p - cam;
-			local hdist = sqrt(d.x * d.x + d.y * d.y);
-			if (hdist > VS_LOG_RANGE)
+			local mode = Property.Possessed(obj, "AI_Mode") ? Property.Get(obj, "AI_Mode") : null;
+			if (mode != null && mode.tointeger() == VS_MODE_DEAD)
 			{
 				st.moving = false;
 				st.talking = false;
 				continue;
 			}
-
-			local mode = Property.Possessed(obj, "AI_Mode") ? Property.Get(obj, "AI_Mode") : null;
-			mode = mode == null ? -1 : mode.tointeger();
-			if (mode != st.mode)
-			{
-				if (st.mode != -1)
-					VsLog(VsName(obj) + ": AI mode " + st.mode + " -> " + mode);
-				st.mode = mode;
-			}
-			if (mode == VS_MODE_DEAD)
-				continue;
-
-			local vel = 0.0;
-			try
-			{
-				Physics.GetVelocity(obj, v);
-				vel = v.Length();
-			}
-			catch (e)
-			{
-				vel = -1.0;
-			}
 			local talking = false;
 			if (Property.Possessed(obj, "Face State"))
 				talking = Property.Get(obj, "Face State", "Talking?") ? true : false;
-			local alert = AI.GetAlertLevel(obj);
-			alert = alert == null ? -1 : alert.tointeger();
-
-			// direction relative to view: + = to the left (counter-clockwise), - = to the right
-			local ang = atan2(d.y, d.x) * 180.0 / PI;
-			local rel = ang - yaw;
-			while (rel > 180.0) rel -= 360.0;
-			while (rel < -180.0) rel += 360.0;
-
 			local moving = speed > VS_MOVE_SPEED;
-			if (moving != st.moving)
-				VsLog(VsName(obj) + (moving ? " STARTS moving" : " stops moving") + format(" (%.1f u/s, %.0f away)", speed, hdist));
-			if (talking != st.talking)
-				VsLog(VsName(obj) + (talking ? " STARTS talking" : " stops talking") + format(" (%.0f away)", hdist));
-			if (alert != st.alert)
+
+			if (VS_DEBUG)
 			{
-				if (st.alert != -1)
-					VsLog(VsName(obj) + ": alert " + st.alert + " -> " + alert);
-				st.alert = alert;
+				local d = p - cam;
+				local hd = sqrt(d.x * d.x + d.y * d.y);
+				if (moving != st.moving)
+					VsLog(VsName(obj) + (moving ? " starts moving" : " stops moving") + format(" (%.1f u/s, %.0f away)", speed, hd));
+				if (talking != st.talking)
+					VsLog(VsName(obj) + (talking ? " starts talking" : " stops talking") + format(" (%.0f away)", hd));
 			}
 			st.moving = moving;
 			st.talking = talking;
-
-			if ((moving || talking) && hdist <= VS_RANGE)
+			if (moving || talking)
 			{
 				st.blipT = now;
 				st.blipPos = p;
 				st.blipKind = talking ? 2 : 1;
 			}
-
-			if (log)
-				VsLog(format("  %s: %.0f away, height %+.0f, %s %.0f deg, speed %.1f (phys %.1f), mode %d, alert %d, talking %s",
-					VsName(obj), hdist, d.z, rel >= 0.0 ? "left" : "right", fabs(rel), speed, vel, mode, alert,
-					talking ? "yes" : "no"));
 		}
-		if (log)
-			VsLog(format("view yaw %.0f, player at %.0f %.0f %.0f", yaw, cam.x, cam.y, cam.z));
 	}
+
+	// ---- per HUD frame ----
 
 	function OnFrameUpdate(deltaTime = 0.0)
 	{
-		local now = VsNow();
+		if (!m_scaleRead)
+			ReadScale();
+		local now = Engine.SimTime();
 		local player = "g_VsPlayerObj" in getroottable() ? ::g_VsPlayerObj : 0;
 		if (now - m_lastList >= VS_LIST_EVERY || now < m_lastList)
 			RefreshList(now, player);
 		if (now - m_lastTick >= VS_TICK || now < m_lastTick)
-			Tick(now, player);
-		Draw(now);
-	}
+			Tick(now);
 
-	// ---- drawing (DrawLine only: no art yet) ----
-
-	function Circle(cx, cy, r, segs)
-	{
-		local px = cx + r, py = cy;
-		for (local i = 1; i <= segs; i++)
-		{
-			local a = 2.0 * PI * i / segs;
-			local x = cx + r * cos(a), y = cy + r * sin(a);
-			DarkOverlay.DrawLine(px.tointeger(), py.tointeger(), x.tointeger(), y.tointeger());
-			px = x; py = y;
-		}
-	}
-
-	function Blip(x, y, s)
-	{
-		for (local k = -s; k <= s; k++)
-			DarkOverlay.DrawLine(x - s + abs(k), y + k, x + s - abs(k), y + k);
-	}
-
-	function Draw(now)
-	{
 		Engine.GetCanvasSize(m_iw, m_ih);
-		local cw = m_iw.tointeger(), ch = m_ih.tointeger();
-		local cx = cw - VS_FROM_RIGHT, cy = VS_FROM_TOP;
-		if (!m_drawLogged)
-		{
-			m_drawLogged = true;
-			VsLog("drawing: canvas " + cw + "x" + ch + ", tracker centre " + cx + "," + cy + ", radius " + VS_RADIUS);
-		}
+		local cw = m_iw.tointeger();
+		m_size = (VS_FACE * m_scale + 0.5).tointeger();
+		m_blipSize = (VS_BLIP * m_scale + 0.5).tointeger();
+		m_x = cw - VS_MARGIN - m_size;
+		m_y = VS_MARGIN;
+		LogOnce("layout", "canvas " + cw + "x" + m_ih.tointeger() + ", tracker at " + m_x + "," + m_y + ", size " + m_size);
 
-		// frame: outer ring, half-range ring, cross, forward tick
-		DarkOverlay.SetTextColor(70, 110, 80);
-		Circle(cx, cy, VS_RADIUS, 40);
-		DarkOverlay.SetTextColor(35, 60, 40);
-		Circle(cx, cy, VS_RADIUS / 2, 24);
-		DarkOverlay.DrawLine(cx - VS_RADIUS, cy, cx + VS_RADIUS, cy);
-		DarkOverlay.DrawLine(cx, cy - VS_RADIUS, cx, cy + VS_RADIUS);
-		DarkOverlay.SetTextColor(120, 180, 130);
-		DarkOverlay.DrawLine(cx, cy - VS_RADIUS - 4, cx, cy - VS_RADIUS + 3);
-		Blip(cx, cy, 1);
-
+		// blips for this frame, in canvas px
+		m_blips = [];
+		local cx = m_x + m_size / 2.0, cy = m_y + m_size / 2.0;
+		local track = m_size / 2.0 * VS_TRACK;
 		local cam = Camera.GetPosition();
 		local yaw = Camera.GetFacing().z.tofloat();
 		foreach (obj, st in m_ai)
 		{
 			local age = now - st.blipT;
-			local p = null, kind = 0, f = 0.0;
-			if (st.blipPos != null && age >= 0 && age < VS_FADE)
-			{
-				p = st.blipPos;
-				kind = st.blipKind;
-				f = 1.0 - age.tofloat() / VS_FADE;
-			}
-			else if (VS_SHOW_STILL && st.mode != VS_MODE_DEAD)
-			{
-				p = st.pos;
-				kind = 0;
-			}
-			if (p == null)
+			if (st.blipPos == null || age < 0 || age >= VS_FADE)
 				continue;
-			local d = p - cam;
-			local hdist = sqrt(d.x * d.x + d.y * d.y);
-			if (hdist > VS_RANGE)
+			local d = st.blipPos - cam;
+			local hd = sqrt(d.x * d.x + d.y * d.y);
+			if (hd > VS_RANGE)
 				continue;
+			// angle relative to view: + = left (counter-clockwise); screen up = ahead
 			local rel = (atan2(d.y, d.x) * 180.0 / PI - yaw) * PI / 180.0;
-			local r = hdist / VS_RANGE * VS_RADIUS;
-			local x = (cx - r * sin(rel) + 0.5).tointeger();
-			local y = (cy - r * cos(rel) + 0.5).tointeger();
-			if (kind == 0)
-			{
-				DarkOverlay.SetTextColor(90, 90, 90);
-				Blip(x, y, 0);
-				DarkOverlay.DrawLine(x, y, x + 1, y);
-			}
+			local r = hd / VS_RANGE * track;
+			local a = 1.0 - age.tofloat() / VS_FADE;
+			if (fabs(d.z) > VS_HEIGHT_DIM)
+				a *= 0.5;
+			m_blips.append({ x = cx - r * sin(rel), y = cy - r * cos(rel), kind = st.blipKind, a = a });
+		}
+
+		m_frame++;
+		if (m_frame - m_tovFrame <= 2)
+			return;               // drawn sharp by DrawTOverlay
+		DrawFallback(cx, cy);
+	}
+
+	// Plain line tracker, used only if the scaled overlay isn't being drawn.
+	function Circle(cx, cy, r, segs)
+	{
+		local px = cx + r, py = cy;
+		for (local i = 1; i <= segs; i++)
+		{
+			local an = 2.0 * PI * i / segs;
+			local x = cx + r * cos(an), y = cy + r * sin(an);
+			DarkOverlay.DrawLine(px.tointeger(), py.tointeger(), x.tointeger(), y.tointeger());
+			px = x; py = y;
+		}
+	}
+
+	function DrawFallback(cx, cy)
+	{
+		LogOnce("fallback", "drawing the plain line tracker (no scaled overlay yet)");
+		local R = m_size / 2.0;
+		DarkOverlay.SetTextColor(159, 102, 57);
+		Circle(cx, cy, R - 1, 48);
+		Circle(cx, cy, R * 0.85, 48);
+		DarkOverlay.SetTextColor(76, 48, 32);
+		Circle(cx, cy, R * VS_TRACK / 3, 24);
+		Circle(cx, cy, R * VS_TRACK * 2 / 3, 32);
+		DarkOverlay.SetTextColor(226, 158, 96);
+		local tx = cx.tointeger(), ty = (cy - R).tointeger();
+		DarkOverlay.DrawLine(tx - 4, ty, tx, ty + 6);
+		DarkOverlay.DrawLine(tx + 4, ty, tx, ty + 6);
+		foreach (b in m_blips)
+		{
+			local g = b.a;
+			if (b.kind == 2)
+				DarkOverlay.SetTextColor((255 * g).tointeger(), (190 * g).tointeger(), (80 * g).tointeger());
 			else
+				DarkOverlay.SetTextColor((120 * g).tointeger(), (255 * g).tointeger(), (140 * g).tointeger());
+			local x = b.x.tointeger(), y = b.y.tointeger();
+			for (local k = -2; k <= 2; k++)
+				DarkOverlay.DrawLine(x - 2 + abs(k), y + k, x + 2 - abs(k), y + k);
+		}
+	}
+
+	// ---- scaled overlay (sharp art) ----
+
+	function DestroyItems()
+	{
+		if (m_faceItem >= 0)
+			DarkOverlay.DestroyTOverlayItem(m_faceItem);
+		m_faceItem = -1;
+		m_faceAt = null;
+		foreach (list in m_blipItems)
+			foreach (it in list)
+				DarkOverlay.DestroyTOverlayItem(it);
+		m_blipItems = [[], []];
+		m_blipItemSize = -1;
+	}
+
+	// The game rebuilt its UI (back from a menu or another screen): overlay items made before may
+	// be gone, so make new ones.
+	function ResetOverlay()
+	{
+		VsLog("UI re-entered: remaking overlay items");
+		DestroyItems();
+		m_tovFailed = false;
+	}
+
+	function FillItem(it, bm)
+	{
+		if (!DarkOverlay.BeginTOverlayUpdate(it))
+			return false;
+		DarkOverlay.FillTOverlay(0, 0);
+		DarkOverlay.DrawBitmap(bm, 0, 0);
+		DarkOverlay.EndTOverlayUpdate();
+		return true;
+	}
+
+	// An overlay item of srcW x srcH (the HR art), filled with a bitmap, shown at w x h canvas px.
+	function MakeItem(bm, srcW, srcH, x, y, w, h)
+	{
+		local it = DarkOverlay.CreateTOverlayItem(x, y, srcW, srcH, 255, true);
+		if (it < 0)
+			return -1;
+		if (!FillItem(it, bm))
+		{
+			DarkOverlay.DestroyTOverlayItem(it);
+			return -1;
+		}
+		DarkOverlay.UpdateTOverlaySize(it, w, h);
+		return it;
+	}
+
+	function Fail(s)
+	{
+		VsLog(s + "; using the plain line tracker");
+		m_tovFailed = true;
+		DestroyItems();
+	}
+
+	function DrawTOverlay()
+	{
+		if (m_tovFailed || m_frame == 0)
+			return;
+		if (m_faceBm < 0)
+		{
+			m_faceBm = DarkOverlay.GetBitmap("vs_face_hr");
+			m_blipBm[0] = DarkOverlay.GetBitmap("vs_blip_move_hr");
+			m_blipBm[1] = DarkOverlay.GetBitmap("vs_blip_talk_hr");
+			if (m_faceBm < 0 || m_blipBm[0] < 0 || m_blipBm[1] < 0)
 			{
-				// dimmer when far above/below you
-				local hf = fabs(d.z) > 12.0 ? 0.5 : 1.0;
-				local g = f * hf;
-				if (kind == 2)
-					DarkOverlay.SetTextColor((255 * g).tointeger(), (220 * g).tointeger(), (60 * g).tointeger());
-				else
-					DarkOverlay.SetTextColor((90 * g).tointeger(), (255 * g).tointeger(), (110 * g).tointeger());
-				Blip(x, y, 2);
+				Fail("art not found");
+				return;
 			}
 		}
+		local F = VS_FACE * VS_HR, B = VS_BLIP * VS_HR;
+
+		// face
+		if (m_faceItem < 0)
+		{
+			m_faceItem = MakeItem(m_faceBm, F, F, m_x, m_y, m_size, m_size);
+			if (m_faceItem < 0)
+			{
+				Fail("couldn't make the face overlay");
+				return;
+			}
+			m_faceAt = [m_x, m_y, m_size];
+			LogOnce("tov", "drawing sharp art as scaled overlays (face " + m_size + " px)");
+		}
+		else if (m_faceAt[0] != m_x || m_faceAt[1] != m_y || m_faceAt[2] != m_size)
+		{
+			DarkOverlay.UpdateTOverlayPosition(m_faceItem, m_x, m_y);
+			DarkOverlay.UpdateTOverlaySize(m_faceItem, m_size, m_size);
+			m_faceAt = [m_x, m_y, m_size];
+		}
+		// the game can drop item contents (menus, screen changes): refill about once a second
+		local refill = false;
+		if (++m_refill >= 60)
+		{
+			m_refill = 0;
+			refill = true;
+			FillItem(m_faceItem, m_faceBm);
+		}
+		DarkOverlay.DrawTOverlayItem(m_faceItem);
+
+		// blips: one item per shown blip, moved and faded each frame
+		if (m_blipItemSize != m_blipSize)
+		{
+			foreach (list in m_blipItems)
+				foreach (it in list)
+					DarkOverlay.UpdateTOverlaySize(it, m_blipSize, m_blipSize);
+			m_blipItemSize = m_blipSize;
+		}
+		local used = [0, 0];
+		local half = m_blipSize / 2.0;
+		foreach (b in m_blips)
+		{
+			local k = b.kind == 2 ? 1 : 0;
+			local list = m_blipItems[k];
+			if (used[k] >= VS_BLIP_ITEMS)
+				continue;
+			if (used[k] >= list.len())
+			{
+				local nit = MakeItem(m_blipBm[k], B, B, 0, 0, m_blipSize, m_blipSize);
+				if (nit < 0)
+				{
+					LogOnce("blipfail", "couldn't make a blip overlay");
+					continue;
+				}
+				list.append(nit);
+				LogOnce("blip" + k, "made " + (k == 1 ? "talk" : "move") + " blip overlay " + nit);
+			}
+			local it = list[used[k]];
+			used[k] += 1;
+			if (refill)
+				FillItem(it, m_blipBm[k]);
+			DarkOverlay.UpdateTOverlayPosition(it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger());
+			DarkOverlay.UpdateTOverlayAlpha(it, (255 * b.a).tointeger());
+			DarkOverlay.DrawTOverlayItem(it);
+		}
+		m_tovFrame = m_frame;
 	}
 }
 
@@ -333,13 +455,59 @@ class VisualSoundOverlay extends IDarkOverlayHandler
 	{
 		::g_VisualSound.OnFrameUpdate();
 	}
+	function DrawTOverlay()
+	{
+		::g_VisualSound.DrawTOverlay();
+	}
+	function OnUIEnterMode()
+	{
+		::g_VisualSound.ResetOverlay();
+	}
 }
 
 if (!("g_VisualSound" in getroottable()))
 	::g_VisualSound <- VisualSound();
 if (!("g_VisualSoundOverlay" in getroottable()))
 	::g_VisualSoundOverlay <- null;
-VsLog("script file loaded");
+if (!("g_VisualSoundTov" in getroottable()))
+	::g_VisualSoundTov <- null;
+
+// The Remaster's own overlay handler (ND.PlayerOverlay) doesn't pass DrawTOverlay on, so add a
+// handler that extends it (same as TDS HUD): if the engine keeps only one handler per module,
+// ours stands in for it and passes its per-frame updates on.
+function VisualSoundAddTOverlayHandler()
+{
+	if (::g_VisualSoundTov != null || !("PlayerOverlay" in ::ND))
+		return;
+	local C = class extends ::ND.PlayerOverlay
+	{
+		m_lastSeen = -1;
+		m_forward = false;
+		function DrawHUD()
+		{
+			local f = ::g_VisualSound.m_frame;
+			if (m_forward || f == m_lastSeen)
+			{
+				if (!m_forward)
+					print("[VisualSound] core overlay handler replaced; forwarding its HUD updates");
+				m_forward = true;
+				base.DrawHUD();
+			}
+			m_lastSeen = ::g_VisualSound.m_frame;
+		}
+		function OnUIEnterMode()
+		{
+			::g_VisualSound.ResetOverlay();
+		}
+		function DrawTOverlay()
+		{
+			::g_VisualSound.DrawTOverlay();
+		}
+	};
+	::g_VisualSoundTov = C();
+	DarkOverlay.AddHandler(::g_VisualSoundTov);
+	VsLog("added scaled-overlay handler");
+}
 
 function VisualSoundRegister()
 {
@@ -350,6 +518,7 @@ function VisualSoundRegister()
 			::ND.visualsound_registered <- true;
 			::ND.g_PlayerCore.AddHandler(::g_VisualSound);
 			VsLog("drawing through the player core");
+			VisualSoundAddTOverlayHandler();
 		}
 	}
 	else if (::g_VisualSoundOverlay == null)
@@ -366,35 +535,6 @@ class VisualSoundPlayer extends SqRootScript
 	function OnBeginScript()
 	{
 		::g_VsPlayerObj <- self;
-		VsLog("player is " + self);
 		VisualSoundRegister();
-	}
-}
-
-// Probe only: on every creature, logs the script messages it gets (each kind at most once every
-// 3 s per AI, and only near the player), to see whether any of them means "this AI made a sound".
-if (!("g_VsMsgSeen" in getroottable()))
-	::g_VsMsgSeen <- {};
-
-class VisualSoundAI extends SqRootScript
-{
-	function OnMessage()
-	{
-		if (!VS_DEBUG)
-			return;
-		local name = message().message;
-		local key = "" + self + ":" + name;
-		local now = VsNow();
-		if (key in ::g_VsMsgSeen && now - ::g_VsMsgSeen[key] < 3000 && now >= ::g_VsMsgSeen[key])
-			return;
-		::g_VsMsgSeen[key] <- now;
-		local d = Object.Position(self) - Camera.GetPosition();
-		local dist = sqrt(d.x * d.x + d.y * d.y);
-		if (dist > VS_LOG_RANGE)
-			return;
-		local extra = "";
-		if (name == "Alertness" || name == "HighAlert")
-			extra = " level " + message().oldLevel + " -> " + message().level;
-		VsLog(format("msg %s to %s, %.0f away%s", name, VsName(self), dist, extra));
 	}
 }

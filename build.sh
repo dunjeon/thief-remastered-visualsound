@@ -1,10 +1,11 @@
 #!/bin/sh
 # Build build/visualsound.kpf (stored zip) from src/, optionally install into the game's mods folder.
-#   ./build.sh            pack
+#   ./build.sh            make art + pack (art needs Python 3 + Pillow and Thief: Deadly Shadows)
 #   ./build.sh install    also copy to <game>/mods/visualsound.kpf
 set -e
 cd "$(dirname "$0")"
 GAME="${THIEF_DIR:-$HOME/.local/share/Steam/steamapps/common/Thief The Dark Project Remastered}"
+python3 tools/make_art.py
 mkdir -p build
 rm -f build/visualsound.kpf
 python3 tools/pack.py build/visualsound.kpf

@@ -1,33 +1,43 @@
 # Visual Sound — Thief: The Dark Project Remastered
 
-A round sound tracker in the upper right of the screen, in the spirit of a movie motion tracker.
-You are the centre and the top is the way you face (it turns with your view). Nearby AI that make
-noise show as blips that fade out:
+A round sound tracker in the upper right of the screen, in the game's copper HUD style. You are
+the stud in the middle and the pointer at the top is the way you face (it turns with your view).
+Nearby AI that make noise show as glowing blips that fade out:
 
-- green: the AI is moving (footsteps)
-- yellow: the AI is talking (if the game's lip-sync "Talking?" flag works for this; probe checks)
+- green glow: the AI is moving (footsteps)
+- amber glow: the AI is talking
 
-AI standing still make no sound, so they don't show (the probe build shows them as grey dots for
-checking only).
+AI standing still and quiet don't show. Blips far above or below you are dimmer. Range: 60 units
+(about 60 ft) to the edge of the face.
+
+## Size
+Add a line to `cam_user.cfg` (`Saved Games/Nightdive Studios/Thief Remastered/`):
+
+    visualsound_scale 1.5
+
+0.5 to 3.0; 1.0 is 100 HUD-canvas px across (225 px on a 1080p screen).
 
 ## Status
-Probe build (0.0-probe3, `VS_DEBUG = 1`): lines only, no art. Its job is to find out, in game, what
-a script can detect. Everything is logged to `darkscript.log` with the `[VisualSound]` prefix.
+0.1-dev, `VS_DEBUG = 1`: in testing, not released.
 
 ## Build / install (Linux)
-`./build.sh install` copies `build/visualsound.kpf` to `<game>/mods/` (refuses while the game runs).
-Add `kpf:/mods/visualsound` to `mod_path` in `cam_mod.ini` and `cam_user.cfg`
-(`Saved Games/Nightdive Studios/Thief Remastered/`).
+`./build.sh install` makes the art (`tools/make_art.py`, needs Python 3 + Pillow and Thief:
+Deadly Shadows for the copper grain, as TDS HUD) and copies `build/visualsound.kpf` to
+`<game>/mods/` (refuses while the game runs). Add `kpf:/mods/visualsound` to `mod_path` in
+`cam_mod.ini` and `cam_user.cfg`.
 
 ## Files
-- `src/sq_scripts/visualsound.nut`: tracker + probe logging.
-- `src/dbmods/visualsound.dml`: `VisualSoundPlayer` on `Avatar` (registers the HUD with the
-  Remaster's player core, like TDS HUD); probe-only `VisualSoundAI` on `Creature` (logs messages AI get).
+- `src/sq_scripts/visualsound.nut`: detection + drawing.
+- `src/dbmods/visualsound.dml`: `VisualSoundPlayer` on `Avatar` registers the HUD with the
+  Remaster's player core (like TDS HUD).
+- `src/intrface/vs_*_hr.png`: art made by `tools/make_art.py` (face and blips at 4x, drawn scaled).
 
-## Open questions (probe)
-1. Which creature listing works (`Object.GetAll`, `Object.GetDescendants`, id scan) and does
-   `Object.FindDescendentsSpatial` work?
-2. Does movement (position change, physics velocity) show walking AI reliably, and is 1.5 u/s right?
-3. Does `Face State` → `Talking?` turn on while an AI speaks?
-4. Does any script message mean "this AI made a sound"?
-5. Is the direction on the tracker right (left is left), and where should it sit on screen?
+## Facts learned (probes, 2026-12-11)
+- `Object.GetAll(Creature)` returns archetypes only; `Object.FindDescendentsSpatial(player,
+  Creature, radius, 64, true, true, false)` returns the AI near you.
+- AI movement: position change per time works (walking 3.3-4.8 units/s, standing 0).
+  `Physics.GetVelocity` is always 0 for AI.
+- Speech: property `Face State`, field `Talking?` is on while an AI speaks (lip sync).
+- No script message tells that an AI made a sound (seen: PatrolPoint, Alertness, AIModeChange,
+  ObjRoomTransit).
+- Canvas 853x480 at 16:9, stretched to the screen.
