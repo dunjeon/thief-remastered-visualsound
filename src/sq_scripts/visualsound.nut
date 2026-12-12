@@ -25,13 +25,15 @@ const VS_TICK = 250;            // ms between AI checks
 const VS_LIST_EVERY = 1000;     // ms between refreshing the list of AI near you
 const VS_MOVE_SPEED = 1.5;      // units/s above which an AI counts as moving (walking is ~3.5)
 const VS_FADE = 1500;           // ms a blip takes to fade
-const VS_HEIGHT_DIM = 12.0;     // AI more than this far above/below you get dimmer blips
+const VS_HEIGHT_DIM = 12.0;     // AI more than this far above/below you get dimmer blips ...
+const VS_HEIGHT_ALPHA = 0.65;   // ... this bright
 const VS_MODE_DEAD = 5;         // AI_Mode: Asleep, Super efficient, Efficient, Normal, Combat, Dead
 
 // art: must match tools/make_art.py (D, HR, BLIP, R_TRACK / R_OUT)
 const VS_FACE = 100;            // face size in canvas px at scale 1
 const VS_HR = 4;                // the _hr images are this many times larger
 const VS_BLIP = 14;             // blip size in canvas px at scale 1
+const VS_GLASS = 0.85;          // glass (inside the bezel) radius / face radius (42.5 / 50 in the art)
 const VS_BLIP_NEAR = 1.5;       // blip size factor right next to you ...
 const VS_BLIP_FAR = 0.7;        // ... shrinking to this at the edge of the range
 const VS_TRACK = 0.752;         // blip centres go out to this fraction of the face's radius:
@@ -41,7 +43,8 @@ const VS_TRACK = 0.752;         // blip centres go out to this fraction of the f
 const VS_MARGIN = 12;           // canvas px from the top and right edges of the screen
 const VS_BLIP_ITEMS = 12;       // blip overlay items per kind (most blips shown at once)
 const VS_PULSE_HZ = 2.5;        // talking blips pulse this many times a second ...
-const VS_PULSE_LOW = 0.35;      // ... between this brightness and full
+const VS_PULSE_LOW = 0.55;      // ... between this brightness and full ...
+const VS_PULSE_GROW = 0.2;      // ... and swelling up to this much bigger at full brightness
 
 function VsLog(s)
 {
@@ -264,6 +267,7 @@ class VisualSound
 		m_blips = [];
 		local cx = m_x + m_size / 2.0, cy = m_y + m_size / 2.0;
 		local track = m_size / 2.0 * VS_TRACK;
+		local glass = m_size / 2.0 * VS_GLASS;
 		local cam = Camera.GetPosition();
 		local yaw = Camera.GetFacing().z.tofloat();
 		foreach (obj, st in m_ai)
@@ -276,21 +280,30 @@ class VisualSound
 			if (hd > VS_RANGE)
 				continue;
 			// angle relative to view: + = left (counter-clockwise); screen up = ahead
-			local rel = (atan2(d.y, d.x) * 180.0 / PI - yaw) * PI / 180.0;
+			local reld = atan2(d.y, d.x) * 180.0 / PI - yaw;
+			while (reld > 180.0) reld -= 360.0;
+			while (reld < -180.0) reld += 360.0;
+			local rel = reld * PI / 180.0;
 			// never past the track, so the blip can't leave the glass
 			local r = hd / VS_RANGE * track;
 			if (r > track)
 				r = track;
 			local a = 1.0 - age.tofloat() / VS_FADE;
+			local grow = 1.0;
 			if (st.talking)
 			{
 				local w = 0.5 + 0.5 * cos(2.0 * PI * VS_PULSE_HZ * now / 1000.0);
 				a *= VS_PULSE_LOW + (1.0 - VS_PULSE_LOW) * w;
+				grow += VS_PULSE_GROW * w;
 			}
 			if (fabs(d.z) > VS_HEIGHT_DIM)
-				a *= 0.5;
+				a *= VS_HEIGHT_ALPHA;
 			local t = r / track;
-			local size = (m_blipSize * (VS_BLIP_NEAR + (VS_BLIP_FAR - VS_BLIP_NEAR) * t) + 0.5).tointeger();
+			local size = (m_blipSize * (VS_BLIP_NEAR + (VS_BLIP_FAR - VS_BLIP_NEAR) * t) * grow + 0.5).tointeger();
+			// final guard: the whole blip, at its actual size, stays on the glass
+			local rmax = glass - size / 2.0;
+			if (r > rmax)
+				r = rmax > 0.0 ? rmax : 0.0;
 			m_blips.append({ x = cx - r * sin(rel), y = cy - r * cos(rel), kind = st.folk ? 1 : 0, talk = st.talking, a = a, size = size,
 				obj = obj, hd = hd, rel = rel * 180.0 / PI, r = r });
 		}
