@@ -76,7 +76,6 @@ class VisualSound
 	m_faceItem = -1;
 	m_faceAt = null;          // [x, y, size] the face item is at
 	m_blipItems = null;       // [[move items], [talk items]]
-	m_blipItemSize = -1;
 	m_refill = 0;
 
 	m_logged = null;
@@ -322,7 +321,6 @@ class VisualSound
 			foreach (it in list)
 				DarkOverlay.DestroyTOverlayItem(it);
 		m_blipItems = [[], []];
-		m_blipItemSize = -1;
 	}
 
 	// The game rebuilt its UI (back from a menu or another screen): overlay items made before may
@@ -408,17 +406,13 @@ class VisualSound
 			m_refill = 0;
 			refill = true;
 			FillItem(m_faceItem, m_faceBm);
+			DarkOverlay.UpdateTOverlaySize(m_faceItem, m_size, m_size);
 		}
 		DarkOverlay.DrawTOverlayItem(m_faceItem);
 
-		// blips: one item per shown blip, moved and faded each frame
-		if (m_blipItemSize != m_blipSize)
-		{
-			foreach (list in m_blipItems)
-				foreach (it in list)
-					DarkOverlay.UpdateTOverlaySize(it, m_blipSize, m_blipSize);
-			m_blipItemSize = m_blipSize;
-		}
+		// blips: one item per shown blip, sized, moved and faded each frame. (Sizing only once at
+		// creation isn't enough: in testing the first blip item made in a mission kept drawing at
+		// its full 4x source size.)
 		local used = [0, 0];
 		local half = m_blipSize / 2.0;
 		local now = Engine.SimTime();
@@ -450,6 +444,7 @@ class VisualSound
 			used[k] += 1;
 			if (refill)
 				FillItem(it, m_blipBm[k]);
+			DarkOverlay.UpdateTOverlaySize(it, m_blipSize, m_blipSize);
 			DarkOverlay.UpdateTOverlayPosition(it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger());
 			DarkOverlay.UpdateTOverlayAlpha(it, (255 * b.a).tointeger());
 			DarkOverlay.DrawTOverlayItem(it);
