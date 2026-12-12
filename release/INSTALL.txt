@@ -10,6 +10,7 @@ glowing blips that fade out:
 A talking person's blip pulses; a walking one glows steadily. People standing
 still and quiet don't show. Blips grow as they get closer and are dimmer when
 far above or below you. Range: about 60 ft.
+The copper rim is also a compass: N (cyan), E, S and W turn with your view.
 
 INSTALL (quit the game first)
   Windows:            double-click INSTALL.bat
@@ -24,11 +25,11 @@ folder onto INSTALL.bat, or run ./install_linux.sh "/path/to/game".
 UNINSTALL: UNINSTALL.bat (Windows) or ./uninstall_linux.sh (Linux).
 UPDATE:    just run the new version's installer.
 
-SIZE (optional)
-Quit the game and add a line to cam_user.cfg (same folder as cam_mod.ini, see
-below), for example:
-    visualsound_scale 1.5
-0.5 to 3.0; 1.0 is 225 px across on a 1080p screen.
+SETTINGS (optional)
+Quit the game and add lines to cam_user.cfg (same folder as cam_mod.ini, see
+below):
+    visualsound_scale 1.5      size, 0.5 to 3.0; 1.0 is 225 px across at 1080p
+    visualsound_compass 0      no compass letters on the rim (on by default)
 
 INSTALL BY HAND (if the installer doesn't work for you)
 1. Copy mods\visualsound.kpf into the game's mods folder, e.g.

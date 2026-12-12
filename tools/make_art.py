@@ -4,18 +4,21 @@
 Sources, read at build time (nothing from either game is stored in this folder):
   - Thief: Deadly Shadows HUD_new.utx: the STMgoodnessA_D metal grain for the copper
     (same as the TDS HUD mod, so both HUD pieces match)
+  - the Remaster's base.kpf: Marcellus SC font for the compass letters (as TDS HUD)
 
 Writes into src/intrface/:
   vs_face_hr.png      tracker face, HR times its base size (drawn scaled, stays sharp)
   vs_blip_hostile_hr.png  glow for hostile AI (guards...): white
   vs_blip_folk_hr.png     glow for common folk: green glass, like the light gem
+  vs_n_hr.png .. vs_w_hr.png  compass letters for the bezel (N cyan, as TDS HUD)
 and build/preview*.png. Sizes must match the constants in sq_scripts/visualsound.nut.
 """
 import math
 import os
 import sys
+import zipfile
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(__file__))
 from utx import Package  # noqa: E402
@@ -23,6 +26,7 @@ from utx import Package  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STEAM = os.path.expanduser('~/.local/share/Steam/steamapps/common')
 TDS = os.environ.get('TDS_DIR', f'{STEAM}/Thief Deadly Shadows')
+GAME = os.environ.get('THIEF_DIR', f'{STEAM}/Thief The Dark Project Remastered')
 
 D = 100          # face size in canvas px at scale 1 (VS_FACE in the script)
 HR = 6           # the _hr images are HR times larger (VS_HR): sharp up to 4K at scale 1.33
@@ -35,6 +39,10 @@ R_IN = 42.5      # bezel inner radius = edge of the glass face
 # blips are placed out to R_TRACK (VS_TRACK = R_TRACK / R_OUT in the script)
 BLIP_FAR = 0.7   # blips shrink to this at the edge of the range (VS_BLIP_FAR); 1.5x next to you
 R_TRACK = R_IN - BLIP * BLIP_FAR / 2   # 37.6: a whole blip at the range's edge stays on the glass
+LETTER = 8       # compass letter image size in canvas px at scale 1 (VS_LETTER)
+R_LETTER = (R_OUT + R_IN) / 2           # letters sit on the bezel's groove (VS_LETTER_R = R_LETTER / R_OUT)
+NORTH_COL = (90, 225, 255)              # cyan N, same as TDS HUD
+LETTER_COL = (226, 206, 160)            # pale brass E, S, W, same as TDS HUD
 
 COPPER = [(0.0, (22, 14, 10)), (0.25, (41, 27, 19)), (0.5, (76, 48, 32)), (0.8, (159, 102, 57)),
           (1.0, (226, 158, 96))]
@@ -219,6 +227,26 @@ def make_blip(rgb):
     return img
 
 
+def make_letter(ch, col, font_path):
+    """A compass letter, LETTER canvas px square at HR (x SS while drawing), with a dark rim so it
+    reads on the copper."""
+    n = LETTER * U
+    img = Image.new('RGBA', (n, n), (0, 0, 0, 0))
+    fnt = ImageFont.truetype(font_path, int(6.4 * U))
+    d = ImageDraw.Draw(img)
+    stroke = max(1, int(0.55 * U))
+    bb = d.textbbox((0, 0), ch, font=fnt, stroke_width=stroke)
+    x = (n - (bb[2] - bb[0])) / 2 - bb[0]
+    y = (n - (bb[3] - bb[1])) / 2 - bb[1]
+    # soft shadow, then the letter with a dark copper rim
+    sh = Image.new('RGBA', (n, n), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).text((x, y + 0.4 * U), ch, font=fnt, fill=(0, 0, 0, 170), stroke_width=stroke,
+                            stroke_fill=(0, 0, 0, 170))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(0.4 * U)))
+    d.text((x, y), ch, font=fnt, fill=col + (255,), stroke_width=stroke, stroke_fill=OUTLINE)
+    return img
+
+
 def down(img, f):
     return img.resize((img.width // f, img.height // f), Image.LANCZOS)
 
@@ -234,14 +262,28 @@ def main():
     talk = down(make_blip((120, 255, 140)), SS)     # common folk: green
     move.save(f'{ROOT}/src/intrface/vs_blip_hostile_hr.png')
     talk.save(f'{ROOT}/src/intrface/vs_blip_folk_hr.png')
+    font_path = f'{ROOT}/build/MarcellusSC-Regular.ttf'
+    with zipfile.ZipFile(f'{GAME}/base.kpf') as z, open(font_path, 'wb') as f:
+        f.write(z.read('fonts/MarcellusSC-Regular.ttf'))
+    letters = {}
+    for ch in 'NESW':
+        letters[ch] = down(make_letter(ch, NORTH_COL if ch == 'N' else LETTER_COL, font_path), SS)
+        letters[ch].save(f'{ROOT}/src/intrface/vs_{ch.lower()}_hr.png')
     for old in ('vs_blip_move_hr.png', 'vs_blip_talk_hr.png'):
         if os.path.exists(f'{ROOT}/src/intrface/{old}'):
             os.remove(f'{ROOT}/src/intrface/{old}')
 
     # preview: face with a few blips, at 1080p size (canvas x2.25) and HR size
-    def with_blips(img, scale):
+    def with_blips(img, scale, heading=30.0):
+        """heading: compass bearing you face, degrees clockwise from north."""
         out = img.copy()
         c = out.width / 2
+        for k, ch in enumerate('NESW'):
+            a = math.radians(90 * k - heading)            # clockwise from the top of the face
+            ls = int(LETTER * scale)
+            lb = letters[ch].resize((ls, ls), Image.LANCZOS)
+            r = R_LETTER * scale
+            out.alpha_composite(lb, (int(c + r * math.sin(a) - ls / 2), int(c - r * math.cos(a) - ls / 2)))
         for deg, dist, b, k in ((-20, 0.35, move, 1.0), (60, 0.8, move, 0.5), (200, 0.6, talk, 1.0)):
             a = math.radians(deg)
             r = dist * R_TRACK * scale
@@ -254,6 +296,8 @@ def main():
     s = 2.25
     small = face_hr.resize((int(D * s), int(D * s)), Image.LANCZOS)
     with_blips(small, s).save(f'{ROOT}/build/preview_1080.png')
+    for hd in (0, 45, 100):
+        with_blips(small, s, hd).save(f'{ROOT}/build/preview_1080_h{hd}.png')
     shot = os.environ.get('VS_SHOT')
     if shot and os.path.exists(shot):
         bg = Image.open(shot).convert('RGBA')

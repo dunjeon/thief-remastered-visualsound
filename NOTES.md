@@ -1,14 +1,14 @@
 # Visual Sound — working notes
 
-## RESUME HERE (2026-12-11, v0.1)
-- v0.1: VS_DEBUG 0, installers + release.sh (both installers tested on a fake game folder),
-  private GitHub repo dunjeon/thief-remastered-visualsound. Not on the Steam Workshop.
-- White full-screen flash, starting in the upper left, seen now and then with 0.1-dev. Test build
-  without any overlay refill: no flash seen but blips went blank (blip items lose their art), face
-  kept its art. v0.1 refills only the blips (about once a second) and fills the face once (plus
-  after menus); new blip items are made at the tracker, not at 0,0. No flash in the first 3.5 min
-  run with it; the user keeps testing. If flashes return: test without TDS HUD (it refills its art
-  at 0,0 too).
+## RESUME HERE (2026-12-11, v0.2)
+- v0.2: compass letters N (cyan) / E / S / W on the bezel groove (r 46.25/50), 4 small overlay
+  items moved, sized and refilled like the blips; north = camera facing 180 (TDS HUD's value).
+  `visualsound_compass 0` turns them off. Verified in game (user + log, 7 min).
+- GitHub repo dunjeon/thief-remastered-visualsound PUBLIC from v0.2; Steam Workshop item PRIVATE
+  for now (user's choice). workshop/ is local only (gitignored), as in the other mods.
+- White full-screen flash (seen with 0.1-dev, starting upper left): since the face stopped being
+  refilled every second (v0.1), none reported. If it comes back: test without TDS HUD (it refills
+  its art at 0,0 too).
 
 ## What it does (agreed with the user)
 - Round copper tracker in the UPPER RIGHT (minimap spot). Player = stud in the middle; pointer at

@@ -10,8 +10,10 @@
 // A talking AI's blip pulses. AI standing still and quiet don't show. Blips get bigger as the AI
 // gets closer, and dimmer when far above or below you.
 //
+// The bezel is a compass: N (cyan), E, S, W turn around it with your view.
+//
 // Size: add "visualsound_scale 1.5" (0.5 .. 3.0) to cam_user.cfg; 1.0 is 100 canvas px across
-// (225 px on a 1080p screen).
+// (225 px on a 1080p screen). No compass letters: "visualsound_compass 0".
 //
 // Drawing: the art is drawn as scaled transparent overlay items (like TDS HUD), so it stays sharp
 // on any screen. If those aren't available, a plain line tracker is drawn instead.
@@ -45,6 +47,9 @@ const VS_BLIP_ITEMS = 12;       // blip overlay items per kind (most blips shown
 const VS_PULSE_HZ = 2.5;        // talking blips pulse this many times a second ...
 const VS_PULSE_LOW = 0.55;      // ... between this brightness and full ...
 const VS_PULSE_GROW = 0.2;      // ... and swelling up to this much bigger at full brightness
+const VS_NORTH_FACING = 180.0;  // camera facing (degrees) that looks north: same as TDS HUD
+const VS_LETTER = 8;            // compass letter size in canvas px at scale 1 (LETTER in make_art.py)
+const VS_LETTER_R = 0.925;      // letters sit on the bezel's groove: 46.25 / 50 of the face's radius
 
 function VsLog(s)
 {
@@ -71,6 +76,7 @@ class VisualSound
 	m_lastTick = -100000;
 	m_listWay = 0;
 	m_scale = 1.0;
+	m_compass = true;
 	m_scaleRead = false;
 
 	// layout (canvas px), worked out each HUD frame
@@ -79,6 +85,8 @@ class VisualSound
 	m_y = 0;
 	m_blipSize = 14;
 	m_blips = null;           // [ {x, y, kind (0 hostile, 1 folk), a (0..1), size} ] for this frame
+	m_letterSize = 8;
+	m_letters = null;         // [ {x, y} ] centres of N, E, S, W for this frame (empty: compass off)
 
 	// scaled overlay items
 	m_frame = 0;
@@ -89,6 +97,8 @@ class VisualSound
 	m_faceItem = -1;
 	m_faceAt = null;          // [x, y, size] the face item is at
 	m_blipItems = null;       // [[hostile items], [folk items]]
+	m_letterBm = null;        // N, E, S, W bitmaps
+	m_letterItems = null;     // N, E, S, W overlay items (-1: not made)
 	m_refill = 0;             // HUD frames since the blip items were last refilled
 
 	m_logged = null;
@@ -102,6 +112,9 @@ class VisualSound
 		m_blips = [];
 		m_blipBm = [-1, -1];
 		m_blipItems = [[], []];
+		m_letters = [];
+		m_letterBm = [-1, -1, -1, -1];
+		m_letterItems = [-1, -1, -1, -1];
 		m_logged = {};
 	}
 
@@ -130,6 +143,13 @@ class VisualSound
 		if (sc < 0.5) sc = 0.5;
 		if (sc > 3.0) sc = 3.0;
 		m_scale = sc;
+		if (Engine.ConfigIsDefined("visualsound_compass"))
+		{
+			local r = float_ref();
+			Engine.ConfigGetFloat("visualsound_compass", r);
+			m_compass = r.tofloat() != 0.0;
+		}
+		VsLog("compass letters " + (m_compass ? "on" : "off"));
 	}
 
 	// ---- AI ----
@@ -308,6 +328,19 @@ class VisualSound
 				obj = obj, hd = hd, rel = rel * 180.0 / PI, r = r });
 		}
 
+		// compass letters on the bezel: N, E, S, W at bearings 0, 90, 180, 270 (clockwise from north)
+		m_letters = [];
+		m_letterSize = (VS_LETTER * m_scale + 0.5).tointeger();
+		if (m_compass)
+		{
+			local lr = m_size / 2.0 * VS_LETTER_R;
+			for (local k = 0; k < 4; k++)
+			{
+				local rel = (VS_NORTH_FACING - 90.0 * k - yaw) * PI / 180.0;
+				m_letters.append({ x = cx - lr * sin(rel), y = cy - lr * cos(rel) });
+			}
+		}
+
 		m_frame++;
 		if (m_frame - m_tovFrame <= 2)
 			return;               // drawn sharp by DrawTOverlay
@@ -341,6 +374,14 @@ class VisualSound
 		local tx = cx.tointeger(), ty = (cy - R).tointeger();
 		DarkOverlay.DrawLine(tx - 4, ty, tx, ty + 6);
 		DarkOverlay.DrawLine(tx + 4, ty, tx, ty + 6);
+		if (m_letters.len() == 4)
+		{
+			// north only: a small cyan diamond
+			DarkOverlay.SetTextColor(90, 225, 255);
+			local x = m_letters[0].x.tointeger(), y = m_letters[0].y.tointeger();
+			for (local k = -2; k <= 2; k++)
+				DarkOverlay.DrawLine(x - 2 + abs(k), y + k, x + 2 - abs(k), y + k);
+		}
 		foreach (b in m_blips)
 		{
 			local g = b.a;
@@ -368,6 +409,12 @@ class VisualSound
 			foreach (it in list)
 				DarkOverlay.DestroyTOverlayItem(it);
 		m_blipItems = [[], []];
+		for (local k = 0; k < 4; k++)
+		{
+			if (m_letterItems[k] >= 0)
+				DarkOverlay.DestroyTOverlayItem(m_letterItems[k]);
+			m_letterItems[k] = -1;
+		}
 	}
 
 	// The game rebuilt its UI (back from a menu or another screen): overlay items made before may
@@ -425,6 +472,8 @@ class VisualSound
 				Fail("art not found");
 				return;
 			}
+			foreach (k, ch in ["n", "e", "s", "w"])
+				m_letterBm[k] = DarkOverlay.GetBitmap("vs_" + ch + "_hr");
 		}
 		local F = VS_FACE * VS_HR, B = VS_BLIP * VS_HR;
 
@@ -449,7 +498,8 @@ class VisualSound
 		// The face is filled once (and remade after a menu or screen change, OnUIEnterMode): it
 		// keeps its art. Refilling the big face every second was a suspect for a white full-screen
 		// flash from the upper left (art drawn at 0,0 landing on the screen instead of in the item).
-		// Blip items DO lose their art in play, so they alone are refilled about once a second.
+		// Blip and compass letter items DO lose their art in play, so they are refilled about once
+		// a second.
 		local refill = false;
 		if (++m_refill >= 60)
 		{
@@ -457,6 +507,38 @@ class VisualSound
 			refill = true;
 		}
 		DarkOverlay.DrawTOverlayItem(m_faceItem);
+
+		// compass letters: small items like the blips (moved, sized and refilled the same way)
+		if (m_letters.len() == 4)
+		{
+			local L = VS_LETTER * VS_HR, ls = m_letterSize, half = ls / 2.0;
+			for (local k = 0; k < 4; k++)
+			{
+				if (m_letterBm[k] < 0)
+				{
+					LogOnce("letterart", "compass letter art not found");
+					continue;
+				}
+				local lx = (m_letters[k].x - half + 0.5).tointeger(), ly = (m_letters[k].y - half + 0.5).tointeger();
+				if (m_letterItems[k] == -1)
+				{
+					m_letterItems[k] = MakeItem(m_letterBm[k], L, L, lx, ly, ls, ls);
+					if (m_letterItems[k] < 0)
+					{
+						m_letterItems[k] = -2;      // don't retry every frame (until the next menu)
+						LogOnce("letterfail", "couldn't make a compass letter overlay");
+					}
+				}
+				local it = m_letterItems[k];
+				if (it < 0)
+					continue;
+				if (refill)
+					FillItem(it, m_letterBm[k]);
+				DarkOverlay.UpdateTOverlaySize(it, ls, ls);
+				DarkOverlay.UpdateTOverlayPosition(it, lx, ly);
+				DarkOverlay.DrawTOverlayItem(it);
+			}
+		}
 
 		// blips: one item per shown blip, sized, moved and faded each frame. (Sizing only once at
 		// creation isn't enough: in testing the first blip item made in a mission kept drawing at
@@ -469,6 +551,9 @@ class VisualSound
 			m_lastBlipLog = now;
 			VsLog(format("tracker %d,%d size %d, centre %.1f,%.1f, track r %.1f, blip size %d, %d blips",
 				m_x, m_y, m_size, m_x + m_size / 2.0, m_y + m_size / 2.0, m_size / 2.0 * VS_TRACK, m_blipSize, m_blips.len()));
+			if (m_letters.len() == 4)
+				VsLog(format("  compass: facing %.0f, N at %.1f,%.1f, E at %.1f,%.1f, letter size %d",
+					Camera.GetFacing().z.tofloat(), m_letters[0].x, m_letters[0].y, m_letters[1].x, m_letters[1].y, m_letterSize));
 		}
 		foreach (b in m_blips)
 		{
