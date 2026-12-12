@@ -1,16 +1,14 @@
 # Visual Sound — working notes
 
-## RESUME HERE (2026-12-11)
-- State: 0.1-dev, commit 41d60f0 + this file. NOT released; repo is local only (no GitHub, no
-  Workshop). Installed in the game with `VS_DEBUG = 1`; `kpf:/mods/visualsound` at the end of
-  `mod_path` in cam_mod.ini and cam_user.cfg (backups `.bak-visualsound`); `visualsound_scale 1.2`
-  in cam_user.cfg (the user's own setting, keep it).
-- Game update 2026-12-11 18:39-18:40 (new Thief1Remastered.exe, script DLLs, base/thief/thiefee
-  kpfs). It broke the Movement mod. Visual Sound's last test (18:41-18:42, 6x art + talking guard
-  below) ran ON the updated game and worked, so Visual Sound survives that update.
-- Next steps, only when the user asks: VS_DEBUG 0; installers + release.sh like the other mods
-  (test install.ps1 with the standalone pwsh on a fake game folder); full sweep of all changes;
-  ask the user before any release.
+## RESUME HERE (2026-12-11, v0.1)
+- v0.1: VS_DEBUG 0, installers + release.sh (both installers tested on a fake game folder),
+  private GitHub repo dunjeon/thief-remastered-visualsound. Not on the Steam Workshop.
+- White full-screen flash, starting in the upper left, seen now and then with 0.1-dev. Test build
+  without any overlay refill: no flash seen but blips went blank (blip items lose their art), face
+  kept its art. v0.1 refills only the blips (about once a second) and fills the face once (plus
+  after menus); new blip items are made at the tracker, not at 0,0. No flash in the first 3.5 min
+  run with it; the user keeps testing. If flashes return: test without TDS HUD (it refills its art
+  at 0,0 too).
 
 ## What it does (agreed with the user)
 - Round copper tracker in the UPPER RIGHT (minimap spot). Player = stud in the middle; pointer at
@@ -37,5 +35,5 @@
   the tracker. Fix: UpdateTOverlaySize every frame for every blip.
 
 ## Engine facts
-See README "Facts learned". Plus: overlay item contents/sizes can be lost, so size each frame and
-refill every 60 frames; OnUIEnterMode remakes items.
+See README "Facts learned". Plus: overlay item sizes can be lost, so size each blip every frame;
+blip art is lost too (refill every 60 frames), the face's art is not; OnUIEnterMode remakes items.

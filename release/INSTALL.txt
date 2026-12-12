@@ -1,0 +1,44 @@
+Visual Sound (Thief: The Dark Project Remastered)
+by Athlon-x64
+
+A round sound tracker in the upper right of the screen, in the game's copper
+HUD style. You are the stud in the middle; the pointer at the top is the way
+you face (it turns with your view). Nearby people who make noise show as
+glowing blips that fade out:
+  white glow = hostile (guards and the like)
+  green glow = common folk (servants, guests...)
+A talking person's blip pulses; a walking one glows steadily. People standing
+still and quiet don't show. Blips grow as they get closer and are dimmer when
+far above or below you. Range: about 60 ft.
+
+INSTALL (quit the game first)
+  Windows:            double-click INSTALL.bat
+  Linux / Steam Deck: run ./install_linux.sh (needs python3, which SteamOS has)
+
+The installer finds the game through Steam, copies mods/visualsound.kpf into
+the game's mods folder and adds the mod to the mod_path line of cam_mod.ini
+(at the end). A backup is kept as cam_mod.ini.bak-visualsound.
+If the game is not found (e.g. not installed through Steam), drag the game
+folder onto INSTALL.bat, or run ./install_linux.sh "/path/to/game".
+
+UNINSTALL: UNINSTALL.bat (Windows) or ./uninstall_linux.sh (Linux).
+UPDATE:    just run the new version's installer.
+
+SIZE (optional)
+Quit the game and add a line to cam_user.cfg (same folder as cam_mod.ini, see
+below), for example:
+    visualsound_scale 1.5
+0.5 to 3.0; 1.0 is 225 px across on a 1080p screen.
+
+INSTALL BY HAND (if the installer doesn't work for you)
+1. Copy mods\visualsound.kpf into the game's mods folder, e.g.
+     C:\Program Files (x86)\Steam\steamapps\common\Thief The Dark Project Remastered\mods\
+2. Quit the game and open cam_mod.ini in Notepad:
+     Windows: %USERPROFILE%\Saved Games\Nightdive Studios\Thief Remastered\cam_mod.ini
+       (paste that into the File Explorer address bar)
+     Linux/Steam Deck (Proton): steamapps/compatdata/4200960/pfx/drive_c/users/steamuser/
+       Saved Games/Nightdive Studios/Thief Remastered/cam_mod.ini
+   If it isn't there yet, start the game once and quit.
+3. Add +kpf:/mods/visualsound to the END of the line starting with mod_path, e.g.
+     mod_path kpf:/mods/t1rsfx+kpf:/mods/thiefee+kpf:/mods/t1fixed+kpf:/mods/visualsound
+   (or tick it under Extras > Mods > Installed Mods instead).

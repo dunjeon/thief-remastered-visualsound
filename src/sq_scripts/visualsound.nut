@@ -18,7 +18,7 @@
 //
 // Set VS_DEBUG to 1 to write "[VisualSound]" lines to darkscript.log.
 
-const VS_DEBUG = 1;
+const VS_DEBUG = 0;
 
 const VS_RANGE = 60.0;          // world units (~feet) shown at the tracker's edge
 const VS_TICK = 250;            // ms between AI checks
@@ -89,7 +89,7 @@ class VisualSound
 	m_faceItem = -1;
 	m_faceAt = null;          // [x, y, size] the face item is at
 	m_blipItems = null;       // [[hostile items], [folk items]]
-	m_refill = 0;
+	m_refill = 0;             // HUD frames since the blip items were last refilled
 
 	m_logged = null;
 	m_lastBlipLog = -100000;
@@ -446,14 +446,15 @@ class VisualSound
 			DarkOverlay.UpdateTOverlaySize(m_faceItem, m_size, m_size);
 			m_faceAt = [m_x, m_y, m_size];
 		}
-		// the game can drop item contents (menus, screen changes): refill about once a second
+		// The face is filled once (and remade after a menu or screen change, OnUIEnterMode): it
+		// keeps its art. Refilling the big face every second was a suspect for a white full-screen
+		// flash from the upper left (art drawn at 0,0 landing on the screen instead of in the item).
+		// Blip items DO lose their art in play, so they alone are refilled about once a second.
 		local refill = false;
 		if (++m_refill >= 60)
 		{
 			m_refill = 0;
 			refill = true;
-			FillItem(m_faceItem, m_faceBm);
-			DarkOverlay.UpdateTOverlaySize(m_faceItem, m_size, m_size);
 		}
 		DarkOverlay.DrawTOverlayItem(m_faceItem);
 
@@ -477,7 +478,9 @@ class VisualSound
 				continue;
 			if (used[k] >= list.len())
 			{
-				local nit = MakeItem(m_blipBm[k], B, B, 0, 0, m_blipSize, m_blipSize);
+				// made at the tracker's centre, not at 0,0 (see the flash note above)
+				local nit = MakeItem(m_blipBm[k], B, B, (m_x + m_size / 2 - m_blipSize / 2).tointeger(),
+					(m_y + m_size / 2 - m_blipSize / 2).tointeger(), m_blipSize, m_blipSize);
 				if (nit < 0)
 				{
 					LogOnce("blipfail", "couldn't make a blip overlay");

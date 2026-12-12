@@ -12,27 +12,43 @@ AI standing still and quiet don't show. Blips grow as the AI gets closer (1.5x n
 at the edge) and are dimmer when far above or below you. Range: 60 units
 (about 60 ft) to the edge of the face.
 
+## Download & install
+1. Download **VisualSound-v<version>.zip** from [Releases](https://github.com/dunjeon/thief-remastered-visualsound/releases/latest) and unzip it anywhere.
+2. Quit the game, then run the installer:
+   - **Windows:** double-click `INSTALL.bat`
+   - **Linux / Steam Deck:** run `./install_linux.sh`
+3. Done. It finds the game through Steam, copies `visualsound.kpf` into the game's `mods` folder and
+   adds it to the end of `mod_path` in `cam_mod.ini` (backup kept as `cam_mod.ini.bak-visualsound`).
+
+To remove it: `UNINSTALL.bat` / `./uninstall_linux.sh`. Manual steps are in the zip's `INSTALL.txt`.
+Works next to the TDS HUD mod (both draw their own art).
+
 ## Size
-Add a line to `cam_user.cfg` (`Saved Games/Nightdive Studios/Thief Remastered/`):
+Quit the game and add a line to `cam_user.cfg` (`Saved Games/Nightdive Studios/Thief Remastered/`):
 
     visualsound_scale 1.5
 
-0.5 to 3.0; 1.0 is 100 HUD-canvas px across (225 px on a 1080p screen).
+0.5 to 3.0; 1.0 is 100 HUD-canvas px across (225 px on a 1080p screen). The game keeps the line
+when it rewrites the file.
 
-## Status
-0.1-dev, `VS_DEBUG = 1`: in testing, not released.
+## Building from source
+`./build.sh install` (Linux) remakes the art (`tools/make_art.py`, needs Python 3 + Pillow and
+Thief: Deadly Shadows for the copper grain, as TDS HUD), packs `build/visualsound.kpf` and copies it
+to `<game>/mods/` (refuses while the game runs). `./release.sh` packs `src/` as it is (the art is
+committed) into `dist/VisualSound-v<version>.zip` with the installers from `release/`.
 
-## Build / install (Linux)
-`./build.sh install` makes the art (`tools/make_art.py`, needs Python 3 + Pillow and Thief:
-Deadly Shadows for the copper grain, as TDS HUD) and copies `build/visualsound.kpf` to
-`<game>/mods/` (refuses while the game runs). Add `kpf:/mods/visualsound` to `mod_path` in
-`cam_mod.ini` and `cam_user.cfg`.
+## Debug
+Set `VS_DEBUG = 1` in `visualsound.nut` and rebuild to write `[VisualSound]` lines (who is hostile or
+folk, start/stop walking and talking, blip positions once a second) to `darkscript.log` in the Saved
+Games folder.
 
 ## Files
 - `src/sq_scripts/visualsound.nut`: detection + drawing.
 - `src/dbmods/visualsound.dml`: `VisualSoundPlayer` on `Avatar` registers the HUD with the
   Remaster's player core (like TDS HUD).
 - `src/intrface/vs_*_hr.png`: art made by `tools/make_art.py` (face and blips at 6x, drawn scaled: sharp up to 4K at scale 1.33).
+- `release.sh`, `release/`: release zip; `installer/install.ps1` (Windows, run by INSTALL.bat) and
+  `install.py` (Linux), same logic.
 
 ## Facts learned (probes, 2026-12-11)
 - `Object.GetAll(Creature)` returns archetypes only; `Object.FindDescendentsSpatial(player,
@@ -44,3 +60,10 @@ Deadly Shadows for the copper grain, as TDS HUD) and copies `build/visualsound.k
 - No script message tells that an AI made a sound (seen: PatrolPoint, Alertness, AIModeChange,
   ObjRoomTransit).
 - Canvas 853x480 at 16:9, stretched to the screen.
+- Scaled overlay items: blip items lose their art during play and are refilled about once a
+  second; the face item keeps its art, so it is filled only when made (and remade after menus).
+  Refilling the large face every second went along with rare white full-screen flashes from the
+  upper left.
+
+## License
+MIT, see `LICENSE`.
