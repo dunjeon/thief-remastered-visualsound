@@ -25,7 +25,7 @@ STEAM = os.path.expanduser('~/.local/share/Steam/steamapps/common')
 TDS = os.environ.get('TDS_DIR', f'{STEAM}/Thief Deadly Shadows')
 
 D = 100          # face size in canvas px at scale 1 (VS_FACE in the script)
-HR = 4           # the _hr images are HR times larger (VS_HR)
+HR = 6           # the _hr images are HR times larger (VS_HR): sharp up to 4K at scale 1.33
 SS = 2           # extra supersampling while drawing
 BLIP = 14        # blip glow size in canvas px at scale 1 (VS_BLIP)
 U = HR * SS      # drawing pixels per canvas px

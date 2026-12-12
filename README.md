@@ -32,7 +32,7 @@ Deadly Shadows for the copper grain, as TDS HUD) and copies `build/visualsound.k
 - `src/sq_scripts/visualsound.nut`: detection + drawing.
 - `src/dbmods/visualsound.dml`: `VisualSoundPlayer` on `Avatar` registers the HUD with the
   Remaster's player core (like TDS HUD).
-- `src/intrface/vs_*_hr.png`: art made by `tools/make_art.py` (face and blips at 4x, drawn scaled).
+- `src/intrface/vs_*_hr.png`: art made by `tools/make_art.py` (face and blips at 6x, drawn scaled: sharp up to 4K at scale 1.33).
 
 ## Facts learned (probes, 2026-12-11)
 - `Object.GetAll(Creature)` returns archetypes only; `Object.FindDescendentsSpatial(player,

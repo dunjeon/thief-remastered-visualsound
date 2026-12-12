@@ -31,7 +31,7 @@ const VS_MODE_DEAD = 5;         // AI_Mode: Asleep, Super efficient, Efficient, 
 
 // art: must match tools/make_art.py (D, HR, BLIP, R_TRACK / R_OUT)
 const VS_FACE = 100;            // face size in canvas px at scale 1
-const VS_HR = 4;                // the _hr images are this many times larger
+const VS_HR = 6;                // the _hr images are this many times larger (sharp up to 4K at scale 1.33)
 const VS_BLIP = 14;             // blip size in canvas px at scale 1
 const VS_GLASS = 0.85;          // glass (inside the bezel) radius / face radius (42.5 / 50 in the art)
 const VS_BLIP_NEAR = 1.5;       // blip size factor right next to you ...
