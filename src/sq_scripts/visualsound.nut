@@ -29,9 +29,12 @@ const VS_MODE_DEAD = 5;         // AI_Mode: Asleep, Super efficient, Efficient, 
 const VS_FACE = 100;            // face size in canvas px at scale 1
 const VS_HR = 4;                // the _hr images are this many times larger
 const VS_BLIP = 14;             // blip size in canvas px at scale 1
-const VS_GLASS = 0.85;          // glass (inside the bezel) radius as a fraction of the face's radius
-const VS_TRACK = 0.71;          // blip centres go out to this fraction: (glass - half a blip), so a
-                                // whole blip always stays on the glass (42.5 - 7) / 50
+const VS_BLIP_NEAR = 1.5;       // blip size factor right next to you ...
+const VS_BLIP_FAR = 0.7;        // ... shrinking to this at the edge of the range
+const VS_TRACK = 0.752;         // blip centres go out to this fraction of the face's radius:
+                                // (glass 42.5 - half an edge blip 4.9) / 50, so a whole blip stays
+                                // on the glass at every distance (glass edge is reached only at the
+                                // range's edge, where blips are smallest)
 const VS_MARGIN = 12;           // canvas px from the top and right edges of the screen
 const VS_BLIP_ITEMS = 12;       // blip overlay items per kind (most blips shown at once)
 
@@ -264,7 +267,9 @@ class VisualSound
 			local a = 1.0 - age.tofloat() / VS_FADE;
 			if (fabs(d.z) > VS_HEIGHT_DIM)
 				a *= 0.5;
-			m_blips.append({ x = cx - r * sin(rel), y = cy - r * cos(rel), kind = st.blipKind, a = a,
+			local t = r / track;
+			local size = (m_blipSize * (VS_BLIP_NEAR + (VS_BLIP_FAR - VS_BLIP_NEAR) * t) + 0.5).tointeger();
+			m_blips.append({ x = cx - r * sin(rel), y = cy - r * cos(rel), kind = st.blipKind, a = a, size = size,
 				obj = obj, hd = hd, rel = rel * 180.0 / PI, r = r });
 		}
 
@@ -309,8 +314,10 @@ class VisualSound
 			else
 				DarkOverlay.SetTextColor((120 * g).tointeger(), (255 * g).tointeger(), (140 * g).tointeger());
 			local x = b.x.tointeger(), y = b.y.tointeger();
-			for (local k = -2; k <= 2; k++)
-				DarkOverlay.DrawLine(x - 2 + abs(k), y + k, x + 2 - abs(k), y + k);
+			local h = b.size / 6;
+			if (h < 1) h = 1;
+			for (local k = -h; k <= h; k++)
+				DarkOverlay.DrawLine(x - h + abs(k), y + k, x + h - abs(k), y + k);
 		}
 	}
 
@@ -419,7 +426,6 @@ class VisualSound
 		// creation isn't enough: in testing the first blip item made in a mission kept drawing at
 		// its full 4x source size.)
 		local used = [0, 0];
-		local half = m_blipSize / 2.0;
 		local now = Engine.SimTime();
 		local logBlips = VS_DEBUG && now - m_lastBlipLog >= 1000;
 		if (logBlips)
@@ -449,14 +455,15 @@ class VisualSound
 			used[k] += 1;
 			if (refill)
 				FillItem(it, m_blipBm[k]);
-			DarkOverlay.UpdateTOverlaySize(it, m_blipSize, m_blipSize);
+			local half = b.size / 2.0;
+			DarkOverlay.UpdateTOverlaySize(it, b.size, b.size);
 			DarkOverlay.UpdateTOverlayPosition(it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger());
 			DarkOverlay.UpdateTOverlayAlpha(it, (255 * b.a).tointeger());
 			DarkOverlay.DrawTOverlayItem(it);
 			if (logBlips)
-				VsLog(format("  blip %s %s: %.0f away, %s %.0f deg, r %.1f -> centre %.1f,%.1f, item %d at %d,%d, alpha %d",
+				VsLog(format("  blip %s %s: %.0f away, %s %.0f deg, r %.1f -> centre %.1f,%.1f, size %d, item %d at %d,%d, alpha %d",
 					VsName(b.obj), b.kind == 2 ? "talk" : "move", b.hd, b.rel >= 0 ? "left" : "right", fabs(b.rel), b.r,
-					b.x, b.y, it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger(), (255 * b.a).tointeger()));
+					b.x, b.y, b.size, it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger(), (255 * b.a).tointeger()));
 		}
 		m_tovFrame = m_frame;
 	}
