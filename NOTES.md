@@ -6,11 +6,11 @@
   Now it shows only if the sharp art never appears (VS_FALLBACK_WAIT 30) or fails. Log-verified:
   no line-tracker frame at load anymore; mid-play skips weren't seen in ~12 min of logs, so that
   part is a guard only. User saw no flicker afterwards but thinks the earlier one may not be ours.
-  Released as v0.3 (GitHub + Workshop, Workshop item still private).
+  Released as v0.3 (GitHub + Workshop).
 - v0.2: compass letters N (cyan) / E / S / W on the bezel groove (r 46.25/50), 4 small overlay
   items moved, sized and refilled like the blips; north = camera facing 180 (TDS HUD's value).
   `visualsound_compass 0` turns them off. Verified in game (user + log, 7 min).
-- GitHub repo dunjeon/thief-remastered-visualsound PUBLIC from v0.2; Steam Workshop item PRIVATE
+- GitHub repo dunjeon/thief-remastered-visualsound PUBLIC from v0.2; Steam Workshop item public
   for now (user's choice). workshop/ is local only (gitignored), as in the other mods.
 - White full-screen flash (seen with 0.1-dev, starting upper left): since the face stopped being
   refilled every second (v0.1), none reported. If it comes back: test without TDS HUD (it refills
