@@ -49,6 +49,7 @@ const VS_PULSE_LOW = 0.55;      // ... between this brightness and full ...
 const VS_PULSE_GROW = 0.2;      // ... and swelling up to this much bigger at full brightness
 const VS_NORTH_FACING = 180.0;  // camera facing (degrees) that looks north: same as TDS HUD
 const VS_LETTER = 8;            // compass letter size in canvas px at scale 1 (LETTER in make_art.py)
+const VS_FALLBACK_WAIT = 30;    // HUD frames without sharp art before the plain line tracker shows
 const VS_LETTER_R = 0.925;      // letters sit on the bezel's groove: 46.25 / 50 of the face's radius
 
 function VsLog(s)
@@ -344,6 +345,17 @@ class VisualSound
 		m_frame++;
 		if (m_frame - m_tovFrame <= 2)
 			return;               // drawn sharp by DrawTOverlay
+		// Once the sharp art has drawn, never swap to the plain line tracker for a moment when the
+		// game skips a few sharp-art frames: that swap flickered the whole tracker. The line tracker
+		// is only for when the sharp art never worked (or failed).
+		// At a load the sharp art only appears on the next frame: wait VS_FALLBACK_WAIT HUD frames
+		// before showing the line tracker, so it doesn't flash for one frame at every load.
+		if (!m_tovFailed && (m_tovFrame >= 0 || m_frame <= VS_FALLBACK_WAIT))
+		{
+			if (m_tovFrame >= 0 && m_frame - m_tovFrame == 3)
+				VsLog("sharp art missed 3 hud frames (line tracker NOT drawn), hud frame " + m_frame);
+			return;
+		}
 		DrawFallback(cx, cy);
 	}
 
@@ -362,7 +374,7 @@ class VisualSound
 
 	function DrawFallback(cx, cy)
 	{
-		LogOnce("fallback", "drawing the plain line tracker (no scaled overlay yet)");
+		LogOnce("fallback", "drawing the plain line tracker (no scaled overlay)");
 		local R = m_size / 2.0;
 		DarkOverlay.SetTextColor(159, 102, 57);
 		Circle(cx, cy, R - 1, 48);
@@ -421,7 +433,7 @@ class VisualSound
 	// be gone, so make new ones.
 	function ResetOverlay()
 	{
-		VsLog("UI re-entered: remaking overlay items");
+		VsLog("UI re-entered: remaking overlay items, hud frame " + m_frame);
 		DestroyItems();
 		m_tovFailed = false;
 	}
@@ -588,6 +600,8 @@ class VisualSound
 					VsName(b.obj), (b.kind == 1 ? "folk" : "hostile") + (b.talk ? " talking" : ""), b.hd, b.rel >= 0 ? "left" : "right", fabs(b.rel), b.r,
 					b.x, b.y, b.size, it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger(), (255 * b.a).tointeger()));
 		}
+		if (m_frame - m_tovFrame > 2 && m_tovFrame >= 0)
+			VsLog(format("sharp art back after %d hud frames, hud frame %d", m_frame - m_tovFrame, m_frame));
 		m_tovFrame = m_frame;
 	}
 }

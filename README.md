@@ -73,6 +73,10 @@ Games folder.
   second; the face item keeps its art, so it is filled only when made (and remade after menus).
   Refilling the large face every second went along with rare white full-screen flashes from the
   upper left.
+- The game sometimes skips the scaled-overlay call for a few frames, and at a load the sharp art
+  only appears on the next frame. A different-looking fallback drawn in those frames shows as a
+  flicker of the whole tracker, so the plain line tracker is drawn only if the sharp art never
+  appears (30 HUD frames) or fails.
 
 ## License
 MIT, see `LICENSE`.
