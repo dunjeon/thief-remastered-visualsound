@@ -2,5 +2,5 @@
 	"title": "Visual Sound",
 	"author": "Athlon-x64",
 	"version": "0.1-dev",
-	"description": "A copper sound tracker in the upper right: nearby guards that walk or talk show as glowing blips (green = footsteps, amber = talking). Turns with your view. Size: visualsound_scale in cam_user.cfg."
+	"description": "A copper sound tracker in the upper right: nearby guards that walk or talk show as glowing blips (white = hostile, green = common folk; talking blips pulse). Turns with your view. Size: visualsound_scale in cam_user.cfg."
 }

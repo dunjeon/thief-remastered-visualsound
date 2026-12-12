@@ -2,10 +2,13 @@
 //
 // A round sound tracker in the upper right of the screen, in the game's copper HUD style. You are
 // the stud in the middle; the pointer at the top is the way you face (the tracker turns with your
-// view). AI near you that make noise show as glowing blips that fade out:
-//   green glow = moving (footsteps)
-//   amber glow = talking (the game's own lip-sync "Talking?" flag)
-// AI standing still and quiet don't show. Blips far above or below you are dimmer.
+// view). AI near you that make noise (walking, or talking: the game's own lip-sync "Talking?"
+// flag) show as glowing blips that fade out. The colour says who it is:
+//   white glow = hostile (guards and the like)
+//   green glow = common folk: AI the game counts as innocents (servants, guests...), or on the
+//                good/neutral team
+// A talking AI's blip pulses. AI standing still and quiet don't show. Blips get bigger as the AI
+// gets closer, and dimmer when far above or below you.
 //
 // Size: add "visualsound_scale 1.5" (0.5 .. 3.0) to cam_user.cfg; 1.0 is 100 canvas px across
 // (225 px on a 1080p screen).
@@ -37,6 +40,8 @@ const VS_TRACK = 0.752;         // blip centres go out to this fraction of the f
                                 // range's edge, where blips are smallest)
 const VS_MARGIN = 12;           // canvas px from the top and right edges of the screen
 const VS_BLIP_ITEMS = 12;       // blip overlay items per kind (most blips shown at once)
+const VS_PULSE_HZ = 2.5;        // talking blips pulse this many times a second ...
+const VS_PULSE_LOW = 0.35;      // ... between this brightness and full
 
 function VsLog(s)
 {
@@ -70,17 +75,17 @@ class VisualSound
 	m_x = 0;
 	m_y = 0;
 	m_blipSize = 14;
-	m_blips = null;           // [ {x, y, kind (1 move, 2 talk), a (0..1)} ] for this frame
+	m_blips = null;           // [ {x, y, kind (0 hostile, 1 folk), a (0..1), size} ] for this frame
 
 	// scaled overlay items
 	m_frame = 0;
 	m_tovFrame = -100;
 	m_tovFailed = false;
 	m_faceBm = -1;
-	m_blipBm = null;          // [move, talk] bitmaps
+	m_blipBm = null;          // [hostile, folk] bitmaps
 	m_faceItem = -1;
 	m_faceAt = null;          // [x, y, size] the face item is at
-	m_blipItems = null;       // [[move items], [talk items]]
+	m_blipItems = null;       // [[hostile items], [folk items]]
 	m_refill = 0;
 
 	m_logged = null;
@@ -155,6 +160,19 @@ class VisualSound
 		return out;
 	}
 
+	// Common folk: the game counts it as an innocent (mission stats "DarkStat" Innocent bit), or it
+	// is on the Good or Neutral team. Everyone else (guards, monsters...) is hostile.
+	function IsFolk(obj)
+	{
+		local stat = Property.Get(obj, "DarkStat");
+		local team = Property.Get(obj, "AI_Team");
+		stat = stat == null ? 0 : stat.tointeger();
+		team = team == null ? -1 : team.tointeger();
+		local folk = (stat & 1) != 0 || team == 0 || team == 1;
+		VsLog(VsName(obj) + ": DarkStat " + stat + ", team " + team + " -> " + (folk ? "common folk (green)" : "hostile (white)"));
+		return folk;
+	}
+
 	function RefreshList(now, player)
 	{
 		m_lastList = now;
@@ -166,7 +184,7 @@ class VisualSound
 			found[obj] <- true;
 			if (!(obj in m_ai))
 				m_ai[obj] <- { pos = Object.Position(obj), t = now, moving = false, talking = false,
-					blipT = -100000, blipPos = null, blipKind = 0 };
+					blipT = -100000, blipPos = null, folk = IsFolk(obj) };
 		}
 		local gone = [];
 		foreach (obj, st in m_ai)
@@ -217,7 +235,6 @@ class VisualSound
 			{
 				st.blipT = now;
 				st.blipPos = p;
-				st.blipKind = talking ? 2 : 1;
 			}
 		}
 	}
@@ -265,11 +282,16 @@ class VisualSound
 			if (r > track)
 				r = track;
 			local a = 1.0 - age.tofloat() / VS_FADE;
+			if (st.talking)
+			{
+				local w = 0.5 + 0.5 * cos(2.0 * PI * VS_PULSE_HZ * now / 1000.0);
+				a *= VS_PULSE_LOW + (1.0 - VS_PULSE_LOW) * w;
+			}
 			if (fabs(d.z) > VS_HEIGHT_DIM)
 				a *= 0.5;
 			local t = r / track;
 			local size = (m_blipSize * (VS_BLIP_NEAR + (VS_BLIP_FAR - VS_BLIP_NEAR) * t) + 0.5).tointeger();
-			m_blips.append({ x = cx - r * sin(rel), y = cy - r * cos(rel), kind = st.blipKind, a = a, size = size,
+			m_blips.append({ x = cx - r * sin(rel), y = cy - r * cos(rel), kind = st.folk ? 1 : 0, talk = st.talking, a = a, size = size,
 				obj = obj, hd = hd, rel = rel * 180.0 / PI, r = r });
 		}
 
@@ -309,10 +331,10 @@ class VisualSound
 		foreach (b in m_blips)
 		{
 			local g = b.a;
-			if (b.kind == 2)
-				DarkOverlay.SetTextColor((255 * g).tointeger(), (190 * g).tointeger(), (80 * g).tointeger());
-			else
+			if (b.kind == 1)
 				DarkOverlay.SetTextColor((120 * g).tointeger(), (255 * g).tointeger(), (140 * g).tointeger());
+			else
+				DarkOverlay.SetTextColor((240 * g).tointeger(), (240 * g).tointeger(), (230 * g).tointeger());
 			local x = b.x.tointeger(), y = b.y.tointeger();
 			local h = b.size / 6;
 			if (h < 1) h = 1;
@@ -383,8 +405,8 @@ class VisualSound
 		if (m_faceBm < 0)
 		{
 			m_faceBm = DarkOverlay.GetBitmap("vs_face_hr");
-			m_blipBm[0] = DarkOverlay.GetBitmap("vs_blip_move_hr");
-			m_blipBm[1] = DarkOverlay.GetBitmap("vs_blip_talk_hr");
+			m_blipBm[0] = DarkOverlay.GetBitmap("vs_blip_hostile_hr");
+			m_blipBm[1] = DarkOverlay.GetBitmap("vs_blip_folk_hr");
 			if (m_faceBm < 0 || m_blipBm[0] < 0 || m_blipBm[1] < 0)
 			{
 				Fail("art not found");
@@ -436,7 +458,7 @@ class VisualSound
 		}
 		foreach (b in m_blips)
 		{
-			local k = b.kind == 2 ? 1 : 0;
+			local k = b.kind;
 			local list = m_blipItems[k];
 			if (used[k] >= VS_BLIP_ITEMS)
 				continue;
@@ -449,7 +471,7 @@ class VisualSound
 					continue;
 				}
 				list.append(nit);
-				LogOnce("blip" + k, "made " + (k == 1 ? "talk" : "move") + " blip overlay " + nit);
+				LogOnce("blip" + k, "made " + (k == 1 ? "folk" : "hostile") + " blip overlay " + nit);
 			}
 			local it = list[used[k]];
 			used[k] += 1;
@@ -462,7 +484,7 @@ class VisualSound
 			DarkOverlay.DrawTOverlayItem(it);
 			if (logBlips)
 				VsLog(format("  blip %s %s: %.0f away, %s %.0f deg, r %.1f -> centre %.1f,%.1f, size %d, item %d at %d,%d, alpha %d",
-					VsName(b.obj), b.kind == 2 ? "talk" : "move", b.hd, b.rel >= 0 ? "left" : "right", fabs(b.rel), b.r,
+					VsName(b.obj), (b.kind == 1 ? "folk" : "hostile") + (b.talk ? " talking" : ""), b.hd, b.rel >= 0 ? "left" : "right", fabs(b.rel), b.r,
 					b.x, b.y, b.size, it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger(), (255 * b.a).tointeger()));
 		}
 		m_tovFrame = m_frame;

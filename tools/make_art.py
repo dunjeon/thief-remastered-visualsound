@@ -7,8 +7,8 @@ Sources, read at build time (nothing from either game is stored in this folder):
 
 Writes into src/intrface/:
   vs_face_hr.png      tracker face, HR times its base size (drawn scaled, stays sharp)
-  vs_blip_move_hr.png glow for a moving AI (footsteps): green glass, like the light gem
-  vs_blip_talk_hr.png glow for a talking AI: warm candle amber
+  vs_blip_hostile_hr.png  glow for hostile AI (guards...): white
+  vs_blip_folk_hr.png     glow for common folk: green glass, like the light gem
 and build/preview*.png. Sizes must match the constants in sq_scripts/visualsound.nut.
 """
 import math
@@ -230,10 +230,13 @@ def main():
     face = make_face(grain)
     face_hr = down(face, SS)
     face_hr.save(f'{ROOT}/src/intrface/vs_face_hr.png')
-    move = down(make_blip((120, 255, 140)), SS)
-    talk = down(make_blip((255, 190, 80)), SS)
-    move.save(f'{ROOT}/src/intrface/vs_blip_move_hr.png')
-    talk.save(f'{ROOT}/src/intrface/vs_blip_talk_hr.png')
+    move = down(make_blip((235, 238, 230)), SS)     # hostile: white
+    talk = down(make_blip((120, 255, 140)), SS)     # common folk: green
+    move.save(f'{ROOT}/src/intrface/vs_blip_hostile_hr.png')
+    talk.save(f'{ROOT}/src/intrface/vs_blip_folk_hr.png')
+    for old in ('vs_blip_move_hr.png', 'vs_blip_talk_hr.png'):
+        if os.path.exists(f'{ROOT}/src/intrface/{old}'):
+            os.remove(f'{ROOT}/src/intrface/{old}')
 
     # preview: face with a few blips, at 1080p size (canvas x2.25) and HR size
     def with_blips(img, scale):

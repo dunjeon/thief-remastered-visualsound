@@ -4,10 +4,12 @@ A round sound tracker in the upper right of the screen, in the game's copper HUD
 the stud in the middle and the pointer at the top is the way you face (it turns with your view).
 Nearby AI that make noise show as glowing blips that fade out:
 
-- green glow: the AI is moving (footsteps)
-- amber glow: the AI is talking
+- white glow: hostile (guards and the like)
+- green glow: common folk (AI the game counts as innocents, or on the good/neutral team)
+- a talking AI's blip pulses; a walking one glows steadily
 
-AI standing still and quiet don't show. Blips far above or below you are dimmer. Range: 60 units
+AI standing still and quiet don't show. Blips grow as the AI gets closer (1.5x next to you, 0.7x
+at the edge) and are dimmer when far above or below you. Range: 60 units
 (about 60 ft) to the edge of the face.
 
 ## Size
@@ -38,6 +40,7 @@ Deadly Shadows for the copper grain, as TDS HUD) and copies `build/visualsound.k
 - AI movement: position change per time works (walking 3.3-4.8 units/s, standing 0).
   `Physics.GetVelocity` is always 0 for AI.
 - Speech: property `Face State`, field `Talking?` is on while an AI speaks (lip sync).
+- Who: `DarkStat` bit 0 = Innocent (mission stats), `AI_Team` 0 Good, 1 Neutral, 2+ Bad.
 - No script message tells that an AI made a sound (seen: PatrolPoint, Alertness, AIModeChange,
   ObjRoomTransit).
 - Canvas 853x480 at 16:9, stretched to the screen.
