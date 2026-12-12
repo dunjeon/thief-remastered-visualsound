@@ -1,12 +1,12 @@
 # Visual Sound — working notes
 
-## RESUME HERE (2026-12-12, after v0.2, unreleased)
-- Unreleased fix: the whole tracker flickered now and then (user, 2026-12-12). The plain line
+## RESUME HERE (2026-12-12, v0.3)
+- v0.3 fix: the whole tracker flickered now and then (user, 2026-12-12). The plain line
   tracker was drawn whenever the sharp art missed 3+ HUD frames, and for 1 frame at every load.
   Now it shows only if the sharp art never appears (VS_FALLBACK_WAIT 30) or fails. Log-verified:
   no line-tracker frame at load anymore; mid-play skips weren't seen in ~12 min of logs, so that
   part is a guard only. User saw no flicker afterwards but thinks the earlier one may not be ours.
-  Not released (user: no release yet).
+  Released as v0.3 (GitHub + Workshop, Workshop item still private).
 - v0.2: compass letters N (cyan) / E / S / W on the bezel groove (r 46.25/50), 4 small overlay
   items moved, sized and refilled like the blips; north = camera facing 180 (TDS HUD's value).
   `visualsound_compass 0` turns them off. Verified in game (user + log, 7 min).
