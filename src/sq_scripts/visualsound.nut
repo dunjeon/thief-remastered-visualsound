@@ -80,6 +80,7 @@ class VisualSound
 	m_refill = 0;
 
 	m_logged = null;
+	m_lastBlipLog = -100000;
 
 	constructor()
 	{
@@ -259,7 +260,8 @@ class VisualSound
 			local a = 1.0 - age.tofloat() / VS_FADE;
 			if (fabs(d.z) > VS_HEIGHT_DIM)
 				a *= 0.5;
-			m_blips.append({ x = cx - r * sin(rel), y = cy - r * cos(rel), kind = st.blipKind, a = a });
+			m_blips.append({ x = cx - r * sin(rel), y = cy - r * cos(rel), kind = st.blipKind, a = a,
+				obj = obj, hd = hd, rel = rel * 180.0 / PI, r = r });
 		}
 
 		m_frame++;
@@ -419,6 +421,14 @@ class VisualSound
 		}
 		local used = [0, 0];
 		local half = m_blipSize / 2.0;
+		local now = Engine.SimTime();
+		local logBlips = VS_DEBUG && now - m_lastBlipLog >= 1000;
+		if (logBlips)
+		{
+			m_lastBlipLog = now;
+			VsLog(format("tracker %d,%d size %d, centre %.1f,%.1f, track r %.1f, blip size %d, %d blips",
+				m_x, m_y, m_size, m_x + m_size / 2.0, m_y + m_size / 2.0, m_size / 2.0 * VS_TRACK, m_blipSize, m_blips.len()));
+		}
 		foreach (b in m_blips)
 		{
 			local k = b.kind == 2 ? 1 : 0;
@@ -443,6 +453,10 @@ class VisualSound
 			DarkOverlay.UpdateTOverlayPosition(it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger());
 			DarkOverlay.UpdateTOverlayAlpha(it, (255 * b.a).tointeger());
 			DarkOverlay.DrawTOverlayItem(it);
+			if (logBlips)
+				VsLog(format("  blip %s %s: %.0f away, %s %.0f deg, r %.1f -> centre %.1f,%.1f, item %d at %d,%d, alpha %d",
+					VsName(b.obj), b.kind == 2 ? "talk" : "move", b.hd, b.rel >= 0 ? "left" : "right", fabs(b.rel), b.r,
+					b.x, b.y, it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger(), (255 * b.a).tointeger()));
 		}
 		m_tovFrame = m_frame;
 	}
