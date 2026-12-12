@@ -5,9 +5,9 @@
   Workshop). Installed in the game with `VS_DEBUG = 1`; `kpf:/mods/visualsound` at the end of
   `mod_path` in cam_mod.ini and cam_user.cfg (backups `.bak-visualsound`); `visualsound_scale 1.2`
   in cam_user.cfg (the user's own setting, keep it).
-- Everything below was verified in game BEFORE the game update of 2026-12-11 evening. That update
-  broke the Movement mod, so re-check Visual Sound in game after it (log + one screenshot) before
-  any release work.
+- Game update 2026-12-11 18:39-18:40 (new Thief1Remastered.exe, script DLLs, base/thief/thiefee
+  kpfs). It broke the Movement mod. Visual Sound's last test (18:41-18:42, 6x art + talking guard
+  below) ran ON the updated game and worked, so Visual Sound survives that update.
 - Next steps, only when the user asks: VS_DEBUG 0; installers + release.sh like the other mods
   (test install.ps1 with the standalone pwsh on a fake game folder); full sweep of all changes;
   ask the user before any release.
@@ -29,7 +29,7 @@
 - Art 6x (face 600x600, blips 84x84), sharp to 4K at scale 1.33. TDS HUD stays at 3x (user's
   decision).
 
-## Verified in game (2026-12-11, opera mission, before the game update)
+## Verified in game (2026-12-11, opera mission; last run after the game update)
 - Detection: walking 3.3-4.8 u/s; talking flag on/off with speech; colours right for guards,
   bowmen, guests, actors; directions match screenshots; menu return OK (user); scale read;
   600x600 overlay accepted; talking guard below the player visible.
