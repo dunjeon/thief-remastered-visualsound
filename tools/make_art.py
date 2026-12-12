@@ -33,7 +33,7 @@ U = HR * SS      # drawing pixels per canvas px
 R_OUT = 50.0     # bezel outer radius (canvas px)
 R_IN = 42.5      # bezel inner radius = edge of the glass face
 # blips are placed out to R_TRACK (VS_TRACK = R_TRACK / R_OUT in the script)
-R_TRACK = 39.0
+R_TRACK = R_IN - BLIP / 2   # 35.5: a whole blip at the edge of the range stays on the glass
 
 COPPER = [(0.0, (22, 14, 10)), (0.25, (41, 27, 19)), (0.5, (76, 48, 32)), (0.8, (159, 102, 57)),
           (1.0, (226, 158, 96))]

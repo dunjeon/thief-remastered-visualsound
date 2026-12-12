@@ -29,7 +29,9 @@ const VS_MODE_DEAD = 5;         // AI_Mode: Asleep, Super efficient, Efficient, 
 const VS_FACE = 100;            // face size in canvas px at scale 1
 const VS_HR = 4;                // the _hr images are this many times larger
 const VS_BLIP = 14;             // blip size in canvas px at scale 1
-const VS_TRACK = 0.78;          // blips go out to this fraction of the face's radius
+const VS_GLASS = 0.85;          // glass (inside the bezel) radius as a fraction of the face's radius
+const VS_TRACK = 0.71;          // blip centres go out to this fraction: (glass - half a blip), so a
+                                // whole blip always stays on the glass (42.5 - 7) / 50
 const VS_MARGIN = 12;           // canvas px from the top and right edges of the screen
 const VS_BLIP_ITEMS = 12;       // blip overlay items per kind (most blips shown at once)
 
@@ -255,7 +257,10 @@ class VisualSound
 				continue;
 			// angle relative to view: + = left (counter-clockwise); screen up = ahead
 			local rel = (atan2(d.y, d.x) * 180.0 / PI - yaw) * PI / 180.0;
+			// never past the track, so the blip can't leave the glass
 			local r = hd / VS_RANGE * track;
+			if (r > track)
+				r = track;
 			local a = 1.0 - age.tofloat() / VS_FADE;
 			if (fabs(d.z) > VS_HEIGHT_DIM)
 				a *= 0.5;
