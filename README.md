@@ -69,10 +69,11 @@ Games folder.
 - No script message tells that an AI made a sound (seen: PatrolPoint, Alertness, AIModeChange,
   ObjRoomTransit).
 - Canvas 853x480 at 16:9, stretched to the screen.
-- Scaled overlay items: blip (and compass letter) items lose their art during play and are refilled about once a
-  second; the face item keeps its art, so it is filled only when made (and remade after menus).
-  Refilling the large face every second went along with rare white full-screen flashes from the
-  upper left.
+- Scaled overlay items: filling an item (Begin/Fill/EndTOverlayUpdate) during play sometimes lands
+  on the screen instead: one frame of black with the item's art at the upper left (the "white
+  flash"). Items that are not drawn every frame lose their art. So every item is drawn every frame
+  (unused blips nearly invisible) and filled only when made (mission start, after menus), plus one
+  confirm pass (one item per frame); nothing is refilled during play.
 - The game sometimes skips the scaled-overlay call for a few frames, and at a load the sharp art
   only appears on the next frame. A different-looking fallback drawn in those frames shows as a
   flicker of the whole tracker, so the plain line tracker is drawn only if the sharp art never

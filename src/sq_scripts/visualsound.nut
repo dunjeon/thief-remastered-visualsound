@@ -100,7 +100,10 @@ class VisualSound
 	m_blipItems = null;       // [[hostile items], [folk items]]
 	m_letterBm = null;        // N, E, S, W bitmaps
 	m_letterItems = null;     // N, E, S, W overlay items (-1: not made)
-	m_refill = 0;             // HUD frames since the blip items were last refilled
+	m_fills = 0;              // items filled this HUD frame (debug log)
+	m_filled = null;          // overlay items whose art has been filled at least once
+	m_cycle = 0;              // next small item of the one-time confirm pass after items are made
+	m_madeFrame = -1;         // HUD frame in which overlay items were last made
 
 	m_logged = null;
 	m_lastBlipLog = -100000;
@@ -117,6 +120,7 @@ class VisualSound
 		m_letterBm = [-1, -1, -1, -1];
 		m_letterItems = [-1, -1, -1, -1];
 		m_logged = {};
+		m_filled = {};
 	}
 
 	function LogOnce(key, s)
@@ -427,6 +431,8 @@ class VisualSound
 				DarkOverlay.DestroyTOverlayItem(m_letterItems[k]);
 			m_letterItems[k] = -1;
 		}
+		m_filled = {};
+		m_cycle = 0;
 	}
 
 	// The game rebuilt its UI (back from a menu or another screen): overlay items made before may
@@ -440,26 +446,34 @@ class VisualSound
 
 	function FillItem(it, bm)
 	{
+		m_fills += 1;
 		if (!DarkOverlay.BeginTOverlayUpdate(it))
+		{
+			VsLog("fill: BeginTOverlayUpdate failed for item " + it);
 			return false;
+		}
 		DarkOverlay.FillTOverlay(0, 0);
 		DarkOverlay.DrawBitmap(bm, 0, 0);
 		DarkOverlay.EndTOverlayUpdate();
+		m_filled[it] <- true;
 		return true;
 	}
 
 	// An overlay item of srcW x srcH (the HR art), filled with a bitmap, shown at w x h canvas px.
-	function MakeItem(bm, srcW, srcH, x, y, w, h)
+	function MakeItem(bm, srcW, srcH, x, y, w, h, fill = true)
 	{
 		local it = DarkOverlay.CreateTOverlayItem(x, y, srcW, srcH, 255, true);
 		if (it < 0)
 			return -1;
-		if (!FillItem(it, bm))
+		m_madeFrame = m_frame;
+		m_cycle = 0;                // run the confirm pass (again) over all small items
+		if (fill && !FillItem(it, bm))
 		{
 			DarkOverlay.DestroyTOverlayItem(it);
 			return -1;
 		}
 		DarkOverlay.UpdateTOverlaySize(it, w, h);
+		VsLog(format("made overlay item %d (%dx%d src) at %d,%d", it, srcW, srcH, x, y));
 		return it;
 	}
 
@@ -474,6 +488,7 @@ class VisualSound
 	{
 		if (m_tovFailed || m_frame == 0)
 			return;
+		m_fills = 0;
 		if (m_faceBm < 0)
 		{
 			m_faceBm = DarkOverlay.GetBitmap("vs_face_hr");
@@ -500,6 +515,23 @@ class VisualSound
 			}
 			m_faceAt = [m_x, m_y, m_size];
 			LogOnce("tov", "drawing sharp art as scaled overlays (face " + m_size + " px)");
+			// Make ALL blip items now, with the face (mission start / back from a menu), never during
+			// play. VS_BLIP_ITEMS per kind is the most blips ever shown at once.
+			local bx = (m_x + m_size / 2 - m_blipSize / 2).tointeger(), by = (m_y + m_size / 2 - m_blipSize / 2).tointeger();
+			for (local k = 0; k < 2; k++)
+			{
+				while (m_blipItems[k].len() < VS_BLIP_ITEMS)
+				{
+					local nit = MakeItem(m_blipBm[k], B, B, bx, by, m_blipSize, m_blipSize);
+					if (nit < 0)
+					{
+						LogOnce("blipfail", "couldn't make a blip overlay (" + m_blipItems[k].len() + " made)");
+						break;
+					}
+					m_blipItems[k].append(nit);
+				}
+			}
+			VsLog("made blip items up front: " + m_blipItems[0].len() + " hostile, " + m_blipItems[1].len() + " folk");
 		}
 		else if (m_faceAt[0] != m_x || m_faceAt[1] != m_y || m_faceAt[2] != m_size)
 		{
@@ -507,18 +539,32 @@ class VisualSound
 			DarkOverlay.UpdateTOverlaySize(m_faceItem, m_size, m_size);
 			m_faceAt = [m_x, m_y, m_size];
 		}
-		// The face is filled once (and remade after a menu or screen change, OnUIEnterMode): it
-		// keeps its art. Refilling the big face every second was a suspect for a white full-screen
-		// flash from the upper left (art drawn at 0,0 landing on the screen instead of in the item).
-		// Blip and compass letter items DO lose their art in play, so they are refilled about once
-		// a second.
-		local refill = false;
-		if (++m_refill >= 60)
+		// White-flash fix (v0.4). A fill (Begin/Fill/EndTOverlayUpdate) during play sometimes lands
+		// on the SCREEN instead of in the item: one frame of black with the item's art at the upper
+		// left (screenshot 2026-12-12); the more fills in play, the more flashes. The old
+		// once-a-second refill was only there because blip items lost their art. Items drawn EVERY
+		// frame keep their art (the face always did), so: every item is drawn every frame (unused
+		// blips nearly invisible), filled when made, plus ONE confirm pass in the next frames (one
+		// item per frame, before drawing); never refilled during play. Verified 20 min: no flash,
+		// blips and letters stayed.
+		if (m_frame != m_madeFrame)
 		{
-			m_refill = 0;
-			refill = true;
+			local small = [];
+			for (local k = 0; k < 4; k++)
+				if (m_letterItems[k] >= 0)
+					small.append([m_letterItems[k], m_letterBm[k]]);
+			for (local k = 0; k < 2; k++)
+				foreach (it in m_blipItems[k])
+					small.append([it, m_blipBm[k]]);
+			if (m_cycle < small.len())
+			{
+				FillItem(small[m_cycle][0], small[m_cycle][1]);
+				m_cycle += 1;
+				if (m_cycle == small.len())
+					VsLog(format("confirm pass done: %d small items refilled once, hud frame %d", m_cycle, m_frame));
+			}
 		}
-		DarkOverlay.DrawTOverlayItem(m_faceItem);
+		local draws = [m_faceItem];
 
 		// compass letters: small items like the blips (moved, sized and refilled the same way)
 		if (m_letters.len() == 4)
@@ -544,11 +590,11 @@ class VisualSound
 				local it = m_letterItems[k];
 				if (it < 0)
 					continue;
-				if (refill)
-					FillItem(it, m_letterBm[k]);
+				if (!(it in m_filled))
+					continue;
 				DarkOverlay.UpdateTOverlaySize(it, ls, ls);
 				DarkOverlay.UpdateTOverlayPosition(it, lx, ly);
-				DarkOverlay.DrawTOverlayItem(it);
+				draws.append(it);
 			}
 		}
 
@@ -574,32 +620,38 @@ class VisualSound
 			if (used[k] >= VS_BLIP_ITEMS)
 				continue;
 			if (used[k] >= list.len())
-			{
-				// made at the tracker's centre, not at 0,0 (see the flash note above)
-				local nit = MakeItem(m_blipBm[k], B, B, (m_x + m_size / 2 - m_blipSize / 2).tointeger(),
-					(m_y + m_size / 2 - m_blipSize / 2).tointeger(), m_blipSize, m_blipSize);
-				if (nit < 0)
-				{
-					LogOnce("blipfail", "couldn't make a blip overlay");
-					continue;
-				}
-				list.append(nit);
-				LogOnce("blip" + k, "made " + (k == 1 ? "folk" : "hostile") + " blip overlay " + nit);
-			}
+				continue;               // all items are made up front with the face, never here
 			local it = list[used[k]];
 			used[k] += 1;
-			if (refill)
-				FillItem(it, m_blipBm[k]);
+			if (!(it in m_filled))
+				continue;
 			local half = b.size / 2.0;
 			DarkOverlay.UpdateTOverlaySize(it, b.size, b.size);
 			DarkOverlay.UpdateTOverlayPosition(it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger());
 			DarkOverlay.UpdateTOverlayAlpha(it, (255 * b.a).tointeger());
-			DarkOverlay.DrawTOverlayItem(it);
+			draws.append(it);
 			if (logBlips)
 				VsLog(format("  blip %s %s: %.0f away, %s %.0f deg, r %.1f -> centre %.1f,%.1f, size %d, item %d at %d,%d, alpha %d",
 					VsName(b.obj), (b.kind == 1 ? "folk" : "hostile") + (b.talk ? " talking" : ""), b.hd, b.rel >= 0 ? "left" : "right", fabs(b.rel), b.r,
 					b.x, b.y, b.size, it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger(), (255 * b.a).tointeger()));
 		}
+		// unused blip items: drawn too (alpha 1, at the tracker's centre) so they keep their art
+		local cx = (m_x + m_size / 2 - m_blipSize / 2).tointeger(), cy = (m_y + m_size / 2 - m_blipSize / 2).tointeger();
+		for (local k = 0; k < 2; k++)
+		{
+			local list = m_blipItems[k];
+			for (local i = used[k]; i < list.len(); i++)
+			{
+				DarkOverlay.UpdateTOverlaySize(list[i], m_blipSize, m_blipSize);
+				DarkOverlay.UpdateTOverlayPosition(list[i], cx, cy);
+				DarkOverlay.UpdateTOverlayAlpha(list[i], 1);
+				draws.append(list[i]);
+			}
+		}
+		foreach (it in draws)
+			DarkOverlay.DrawTOverlayItem(it);
+		if (m_fills > 1 && m_frame != m_madeFrame)
+			VsLog(format("more than one fill in a play frame: %d, hud frame %d", m_fills, m_frame));
 		if (m_frame - m_tovFrame > 2 && m_tovFrame >= 0)
 			VsLog(format("sharp art back after %d hud frames, hud frame %d", m_frame - m_tovFrame, m_frame));
 		m_tovFrame = m_frame;

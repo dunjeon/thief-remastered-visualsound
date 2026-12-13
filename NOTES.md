@@ -1,6 +1,16 @@
 # Visual Sound — working notes
 
-## RESUME HERE (2026-12-12, v0.3)
+## RESUME HERE (2026-12-12, after v0.3: white-flash fix, not released)
+- White flash came back in v0.3 (user: a square from the upper left across the top, every few
+  minutes). Found by elimination: no flash without Visual Sound (15 min); no flash with no refills
+  (17 min) but blips/letters vanished; one fill per frame round-robin flashed nonstop, and its
+  screenshot showed the mechanism: a black frame with a green blip at the upper left = a fill
+  landing on the SCREEN. Fix: draw every item every frame (unused blips alpha 1 at the centre),
+  fill only when made + one confirm pass, no refills in play. Verified 20 min: no flash, blips and
+  letters stayed (user + log). Ruled out on the way: fill order inside the frame, making blip
+  items mid-play (both kept: items made up front, fills before draws).
+- TDS HUD also fills its item during play (on heading changes); not changed (not asked).
+
 - v0.3 fix: the whole tracker flickered now and then (user, 2026-12-12). The plain line
   tracker was drawn whenever the sharp art missed 3+ HUD frames, and for 1 frame at every load.
   Now it shows only if the sharp art never appears (VS_FALLBACK_WAIT 30) or fails. Log-verified:
@@ -12,9 +22,7 @@
   `visualsound_compass 0` turns them off. Verified in game (user + log, 7 min).
 - GitHub repo dunjeon/thief-remastered-visualsound PUBLIC from v0.2; Steam Workshop item public
   for now (user's choice). workshop/ is local only (gitignored), as in the other mods.
-- White full-screen flash (seen with 0.1-dev, starting upper left): since the face stopped being
-  refilled every second (v0.1), none reported. If it comes back: test without TDS HUD (it refills
-  its art at 0,0 too).
+- White full-screen flash: see the top entry (fixed after v0.3).
 
 ## What it does (agreed with the user)
 - Round copper tracker in the UPPER RIGHT (minimap spot). Player = stud in the middle; pointer at
