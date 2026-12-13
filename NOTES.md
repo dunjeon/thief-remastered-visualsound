@@ -1,6 +1,6 @@
 # Visual Sound — working notes
 
-## RESUME HERE (2026-12-12, after v0.3: white-flash fix, not released)
+## RESUME HERE (2026-12-12, v0.4: white-flash fix)
 - White flash came back in v0.3 (user: a square from the upper left across the top, every few
   minutes). Found by elimination: no flash without Visual Sound (15 min); no flash with no refills
   (17 min) but blips/letters vanished; one fill per frame round-robin flashed nonstop, and its
@@ -9,7 +9,11 @@
   fill only when made + one confirm pass, no refills in play. Verified 20 min: no flash, blips and
   letters stayed (user + log). Ruled out on the way: fill order inside the frame, making blip
   items mid-play (both kept: items made up front, fills before draws).
-- TDS HUD also fills its item during play (on heading changes); not changed (not asked).
+- Blip items: 10 hostile + 6 folk (user's choice), 21 items in all: the game has a fixed table
+  of 64 overlay items shared by all scripts (probe 2026-12-12: 35 free with Visual Sound's 29,
+  same for 8x8 and 414x414). A TDS HUD version with one item per arc frame (64) was tried and
+  dropped for that reason; TDS HUD stays at v0.14 (one item, refilled while drawn: no flash seen).
+- Released as v0.4 (GitHub + Workshop).
 
 - v0.3 fix: the whole tracker flickered now and then (user, 2026-12-12). The plain line
   tracker was drawn whenever the sharp art missed 3+ HUD frames, and for 1 frame at every load.

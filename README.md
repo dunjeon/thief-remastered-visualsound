@@ -13,7 +13,7 @@ the same north as TDS HUD.
 
 AI standing still and quiet don't show. Blips grow as the AI gets closer (1.5x next to you, 0.7x
 at the edge) and are dimmer when far above or below you. Range: 60 units
-(about 60 ft) to the edge of the face.
+(about 60 ft) to the edge of the face. Up to 10 hostile and 6 common-folk blips show at once.
 
 ## Download & install
 1. Download **VisualSound-v<version>.zip** from [Releases](https://github.com/dunjeon/thief-remastered-visualsound/releases/latest) and unzip it anywhere.
@@ -72,8 +72,11 @@ Games folder.
 - Scaled overlay items: filling an item (Begin/Fill/EndTOverlayUpdate) during play sometimes lands
   on the screen instead: one frame of black with the item's art at the upper left (the "white
   flash"). Items that are not drawn every frame lose their art. So every item is drawn every frame
-  (unused blips nearly invisible) and filled only when made (mission start, after menus), plus one
+  (unused blips 1x1 and nearly invisible) and filled only when made (mission start, after menus), plus one
   confirm pass (one item per frame); nothing is refilled during play.
+- The game has a fixed table of 64 scaled-overlay items (ids 0-63) shared by every script, whatever
+  their size (counted in game). Visual Sound uses 21 (face, 4 letters, 10 + 6 blips) to leave room
+  for other HUD mods.
 - The game sometimes skips the scaled-overlay call for a few frames, and at a load the sharp art
   only appears on the next frame. A different-looking fallback drawn in those frames shows as a
   flicker of the whole tracker, so the plain line tracker is drawn only if the sharp art never

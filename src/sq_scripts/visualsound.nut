@@ -43,7 +43,10 @@ const VS_TRACK = 0.752;         // blip centres go out to this fraction of the f
                                 // on the glass at every distance (glass edge is reached only at the
                                 // range's edge, where blips are smallest)
 const VS_MARGIN = 12;           // canvas px from the top and right edges of the screen
-const VS_BLIP_ITEMS = 12;       // blip overlay items per kind (most blips shown at once)
+// Blip overlay items per kind = most blips shown at once. The game has only 64 overlay item slots
+// for ALL scripts (verified 2026-12-12), so Visual Sound keeps to 21: face, 4 letters, 10 + 6 blips.
+const VS_BLIPS_HOSTILE = 10;
+const VS_BLIPS_FOLK = 6;
 const VS_PULSE_HZ = 2.5;        // talking blips pulse this many times a second ...
 const VS_PULSE_LOW = 0.55;      // ... between this brightness and full ...
 const VS_PULSE_GROW = 0.2;      // ... and swelling up to this much bigger at full brightness
@@ -516,11 +519,11 @@ class VisualSound
 			m_faceAt = [m_x, m_y, m_size];
 			LogOnce("tov", "drawing sharp art as scaled overlays (face " + m_size + " px)");
 			// Make ALL blip items now, with the face (mission start / back from a menu), never during
-			// play. VS_BLIP_ITEMS per kind is the most blips ever shown at once.
+			// play. VS_BLIPS_HOSTILE / VS_BLIPS_FOLK are the most blips ever shown at once.
 			local bx = (m_x + m_size / 2 - m_blipSize / 2).tointeger(), by = (m_y + m_size / 2 - m_blipSize / 2).tointeger();
 			for (local k = 0; k < 2; k++)
 			{
-				while (m_blipItems[k].len() < VS_BLIP_ITEMS)
+				while (m_blipItems[k].len() < (k == 0 ? VS_BLIPS_HOSTILE : VS_BLIPS_FOLK))
 				{
 					local nit = MakeItem(m_blipBm[k], B, B, bx, by, m_blipSize, m_blipSize);
 					if (nit < 0)
@@ -544,7 +547,7 @@ class VisualSound
 		// left (screenshot 2026-12-12); the more fills in play, the more flashes. The old
 		// once-a-second refill was only there because blip items lost their art. Items drawn EVERY
 		// frame keep their art (the face always did), so: every item is drawn every frame (unused
-		// blips nearly invisible), filled when made, plus ONE confirm pass in the next frames (one
+		// blips 1x1, alpha 1), filled when made, plus ONE confirm pass in the next frames (one
 		// item per frame, before drawing); never refilled during play. Verified 20 min: no flash,
 		// blips and letters stayed.
 		if (m_frame != m_madeFrame)
@@ -617,8 +620,6 @@ class VisualSound
 		{
 			local k = b.kind;
 			local list = m_blipItems[k];
-			if (used[k] >= VS_BLIP_ITEMS)
-				continue;
 			if (used[k] >= list.len())
 				continue;               // all items are made up front with the face, never here
 			local it = list[used[k]];
@@ -635,14 +636,15 @@ class VisualSound
 					VsName(b.obj), (b.kind == 1 ? "folk" : "hostile") + (b.talk ? " talking" : ""), b.hd, b.rel >= 0 ? "left" : "right", fabs(b.rel), b.r,
 					b.x, b.y, b.size, it, (b.x - half + 0.5).tointeger(), (b.y - half + 0.5).tointeger(), (255 * b.a).tointeger()));
 		}
-		// unused blip items: drawn too (alpha 1, at the tracker's centre) so they keep their art
-		local cx = (m_x + m_size / 2 - m_blipSize / 2).tointeger(), cy = (m_y + m_size / 2 - m_blipSize / 2).tointeger();
+		// unused blip items: drawn too so they keep their art, but 1x1 and alpha 1 at the tracker's
+		// centre (full size they would stack into a faint glow)
+		local cx = (m_x + m_size / 2).tointeger(), cy = (m_y + m_size / 2).tointeger();
 		for (local k = 0; k < 2; k++)
 		{
 			local list = m_blipItems[k];
 			for (local i = used[k]; i < list.len(); i++)
 			{
-				DarkOverlay.UpdateTOverlaySize(list[i], m_blipSize, m_blipSize);
+				DarkOverlay.UpdateTOverlaySize(list[i], 1, 1);
 				DarkOverlay.UpdateTOverlayPosition(list[i], cx, cy);
 				DarkOverlay.UpdateTOverlayAlpha(list[i], 1);
 				draws.append(list[i]);
