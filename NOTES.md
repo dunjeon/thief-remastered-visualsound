@@ -1,6 +1,11 @@
 # Visual Sound — working notes
 
-## RESUME HERE (2026-12-12, v0.4: white-flash fix)
+## RESUME HERE (2026-12-16, v0.5: nearest blips first)
+- v0.5: blips are sorted nearest first each frame, so when there are more than 10 hostile / 6 folk
+  the farthest are left out (before: arbitrary order). Released as v0.5 (GitHub + Workshop) at the
+  user's request WITHOUT a run in the game: first thing to check is that the tracker still works.
+
+## v0.4 (2026-12-12): white-flash fix
 - White flash came back in v0.3 (user: a square from the upper left across the top, every few
   minutes). Found by elimination: no flash without Visual Sound (15 min); no flash with no refills
   (17 min) but blips/letters vanished; one fill per frame round-robin flashed nonstop, and its

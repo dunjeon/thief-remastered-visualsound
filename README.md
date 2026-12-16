@@ -13,7 +13,8 @@ the same north as TDS HUD.
 
 AI standing still and quiet don't show. Blips grow as the AI gets closer (1.5x next to you, 0.7x
 at the edge) and are dimmer when far above or below you. Range: 60 units
-(about 60 ft) to the edge of the face. Up to 10 hostile and 6 common-folk blips show at once.
+(about 60 ft) to the edge of the face. Up to 10 hostile and 6 common-folk blips show at once;
+if there are more, the farthest are left out.
 
 ## Download & install
 1. Download **VisualSound-v<version>.zip** from [Releases](https://github.com/dunjeon/thief-remastered-visualsound/releases/latest) and unzip it anywhere.

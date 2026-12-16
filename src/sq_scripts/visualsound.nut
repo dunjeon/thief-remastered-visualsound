@@ -335,6 +335,9 @@ class VisualSound
 			m_blips.append({ x = cx - r * sin(rel), y = cy - r * cos(rel), kind = st.folk ? 1 : 0, talk = st.talking, a = a, size = size,
 				obj = obj, hd = hd, rel = rel * 180.0 / PI, r = r });
 		}
+		// nearest first: when there are more blips of a kind than VS_BLIPS_HOSTILE / VS_BLIPS_FOLK,
+		// the farthest ones are the ones left out
+		m_blips.sort(function(a, b) { return a.hd < b.hd ? -1 : (a.hd > b.hd ? 1 : 0); });
 
 		// compass letters on the bezel: N, E, S, W at bearings 0, 90, 180, 270 (clockwise from north)
 		m_letters = [];
